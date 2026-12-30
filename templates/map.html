@@ -50,8 +50,8 @@
     <div class="map-view-bar">
       <div class="map-bar-controls">
         <div class="map-layer-switch" role="group" aria-label="Map style">
-          <button type="button" class="map-layer-btn is-active" data-map-layer="dark" aria-pressed="true">{{ t.map.view_dark }}</button>
-          <button type="button" class="map-layer-btn" data-map-layer="light" aria-pressed="false">{{ t.map.view_light }}</button>
+          <button type="button" class="map-layer-btn" data-map-layer="dark" aria-pressed="false">{{ t.map.view_dark }}</button>
+          <button type="button" class="map-layer-btn is-active" data-map-layer="light" aria-pressed="true">{{ t.map.view_light }}</button>
           <button type="button" class="map-layer-btn" data-map-layer="satellite" aria-pressed="false">{{ t.map.view_satellite }}</button>
         </div>
         <button type="button" id="rain-layer-toggle" class="map-rain-toggle is-active" aria-pressed="true">
@@ -61,7 +61,7 @@
       </div>
       <span id="map-credit-note" class="map-credit-note">© OpenStreetMap contributors</span>
     </div>
-    <div id="world-map" class="world-map is-layer-dark"></div>
+    <div id="world-map" class="world-map is-layer-light"></div>
     <div id="map-rain-legend" class="map-rain-legend" aria-label="{{ t.map.rain_layer_label }}">
       <div class="rain-legend-top">
         <span class="rain-legend-badge">{{ t.map.rain_layer_label }}</span>

@@ -94,13 +94,13 @@ window.AppCommon = (function () {
       return `
         <defs>
           <radialGradient id="${g}" cx="35%" cy="28%" r="78%">
-            <stop offset="0%" stop-color="#fffaf0"/>
-            <stop offset="55%" stop-color="#ebd29a"/>
-            <stop offset="100%" stop-color="#b58d3c"/>
+            <stop offset="0%" stop-color="#fff4c4"/>
+            <stop offset="52%" stop-color="#e3b64d"/>
+            <stop offset="100%" stop-color="#9e7118"/>
           </radialGradient>
           <radialGradient id="${glow}" cx="50%" cy="50%" r="50%">
-            <stop offset="40%" stop-color="#e3b04b" stop-opacity="0.22"/>
-            <stop offset="100%" stop-color="#e3b04b" stop-opacity="0"/>
+            <stop offset="40%" stop-color="#c9972c" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#c9972c" stop-opacity="0"/>
           </radialGradient>
           <mask id="${m}">
             <rect width="32" height="32" fill="#000"/>
@@ -110,21 +110,22 @@ window.AppCommon = (function () {
         </defs>
         <circle cx="16" cy="16" r="14" fill="url(#${glow})"/>
         <g mask="url(#${m})">
-          <circle cx="15.5" cy="16" r="9.4" fill="url(#${g})"/>
-          <circle cx="11.2" cy="19.2" r="1.4" fill="#a88032" fill-opacity="0.32"/>
-          <circle cx="14.5" cy="21.5" r="0.95" fill="#a88032" fill-opacity="0.28"/>
+          <circle cx="15.5" cy="16" r="9.4" fill="url(#${g})" stroke="#8a6412" stroke-width="0.6"/>
+          <circle cx="11.2" cy="19.2" r="1.4" fill="#8a6412" fill-opacity="0.34"/>
+          <circle cx="14.5" cy="21.5" r="0.95" fill="#8a6412" fill-opacity="0.30"/>
         </g>
-        <path d="M23.5 5.5 L24.2 7.5 L26.2 8.2 L24.2 8.9 L23.5 10.9 L22.8 8.9 L20.8 8.2 L22.8 7.5 Z" fill="#f7e4a8"/>
-        <circle cx="26.5" cy="14" r="1.0" fill="#e3b04b" fill-opacity="0.9"/>`;
+        <path d="M23.5 5.5 L24.2 7.5 L26.2 8.2 L24.2 8.9 L23.5 10.9 L22.8 8.9 L20.8 8.2 L22.8 7.5 Z" fill="#c9972c"/>
+        <circle cx="26.5" cy="14" r="1.1" fill="#b5831f"/>`;
     },
     _cloudShapes(dark) {
       const top = _uid("ct");
       const back = _uid("cb");
-      const topA = dark ? "#d8dfd9" : "#ffffff";
-      const topB = dark ? "#a8b5ac" : "#eceae1";
-      const topC = dark ? "#687a70" : "#9aa89e";
-      const backA = dark ? "#7c8e83" : "#cad3cc";
-      const backB = dark ? "#4a5a51" : "#7e8f84";
+      const topA = dark ? "#cfd4cf" : "#ffffff";
+      const topB = dark ? "#9fa7a0" : "#e3e1d9";
+      const topC = dark ? "#68706a" : "#9c9a92";
+      const backA = dark ? "#7a827b" : "#c5c5be";
+      const backB = dark ? "#4c544e" : "#808078";
+      const rim = dark ? "#4a504b" : "#8b8880";
       return `
         <defs>
           <linearGradient id="${top}" x1="0" y1="0" x2="0" y2="1">
@@ -137,9 +138,9 @@ window.AppCommon = (function () {
             <stop offset="100%" stop-color="${backB}"/>
           </linearGradient>
         </defs>
-        <path d="M12.5 18.8h12.2a4.1 4.1 0 0 0 .5-8.17 5.5 5.5 0 0 0-10.3-1.45 3.8 3.8 0 0 0-2.4 9.62Z" fill="url(#${back})" opacity="0.9"/>
-        <path d="M7.2 22.8h15.2a4.9 4.9 0 0 0 .6-9.76 6.8 6.8 0 0 0-12.9-1.75 4.4 4.4 0 0 0-2.9 11.51Z" fill="url(#${top})"/>
-        <ellipse cx="13.5" cy="14.2" rx="4.6" ry="2.2" fill="#ffffff" fill-opacity="${dark ? "0.32" : "0.6"}"/>`;
+        <path d="M12.5 18.8h12.2a4.1 4.1 0 0 0 .5-8.17 5.5 5.5 0 0 0-10.3-1.45 3.8 3.8 0 0 0-2.4 9.62Z" fill="url(#${back})" stroke="${rim}" stroke-width="0.55" opacity="0.92"/>
+        <path d="M7.2 22.8h15.2a4.9 4.9 0 0 0 .6-9.76 6.8 6.8 0 0 0-12.9-1.75 4.4 4.4 0 0 0-2.9 11.51Z" fill="url(#${top})" stroke="${rim}" stroke-width="0.65"/>
+        <ellipse cx="13.5" cy="14.2" rx="4.6" ry="2.2" fill="#ffffff" fill-opacity="${dark ? "0.28" : "0.55"}"/>`;
     },
     cloud() {
       return `<g transform="translate(0, 1)">${WEATHER_3D_BUILDERS._cloudShapes(false)}</g>`;
@@ -252,7 +253,7 @@ window.AppCommon = (function () {
           </linearGradient>
         </defs>
         <g transform="translate(0, -3.2) scale(0.96)">${WEATHER_3D_BUILDERS._cloudShapes(true)}</g>
-        <polygon points="17.8,16.5 11.4,24.1 16.0,24.1 13.8,30.2 21.8,21.4 17.0,21.4" fill="url(#${b})" stroke="#1a1a1a" stroke-width="0.6" stroke-linejoin="round"/>`;
+        <polygon points="17.8,16.5 11.4,24.1 16.0,24.1 13.8,30.2 21.8,21.4 17.0,21.4" fill="url(#${b})" stroke="#525252" stroke-width="0.6" stroke-linejoin="round"/>`;
     },
   };
 
