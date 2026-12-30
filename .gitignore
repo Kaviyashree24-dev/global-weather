@@ -10,6 +10,3 @@ __pycache__/
 data/weather.db
 data/weather.db-journal
 data/vapid_keys.json
-
-# Generated Random Forest binaries (run `python train_model.py` to rebuild locally from data/training_history.csv)
-models/*.joblib
