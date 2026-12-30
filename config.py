@@ -4,7 +4,9 @@ import os
 import secrets
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "data", "weather.db")
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+DEFAULT_DB_PATH = "/tmp/weather.db" if IS_VERCEL else os.path.join(BASE_DIR, "data", "weather.db")
+DB_PATH = os.environ.get("DB_PATH") or DEFAULT_DB_PATH
 
 # Read secret key from the environment; fall back to a random key for local runs
 SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
@@ -36,7 +38,8 @@ ALERT_THRESHOLDS = {
 }
 
 # Rain push notification settings (3-hour check every 30 minutes)
-VAPID_KEYS_PATH = os.path.join(BASE_DIR, "data", "vapid_keys.json")
+DEFAULT_VAPID_PATH = "/tmp/vapid_keys.json" if IS_VERCEL else os.path.join(BASE_DIR, "data", "vapid_keys.json")
+VAPID_KEYS_PATH = os.environ.get("VAPID_KEYS_PATH") or DEFAULT_VAPID_PATH
 VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:alerts@example.com")
 RAIN_ALERT_PROB_THRESHOLD = 60   # % rain chance
 RAIN_ALERT_LOOKAHEAD_HOURS = 3   # check next 3 hourly forecast rows
