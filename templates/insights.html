@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="home-header">
+  <h1 class="site-heading">{{ t.insights.heading }}</h1>
+  <p class="page-subtitle">{{ t.insights.subtitle_prefix }} <strong id="insights-place-label">—</strong>. <span id="insights-coords" class="muted-coords"></span></p>
+
+  <div class="search-toolbar map-toolbar">
+    <form id="insights-search-form" class="search-form" autocomplete="off">
+      <div class="search-input-wrap">
+        <span class="search-icon" data-icon="search"></span>
+        <input
+          type="text"
+          id="insights-search-input"
+          class="search-input"
+          placeholder="{{ t.insights.search_placeholder }}"
+          aria-label="{{ t.insights.search_placeholder }}"
+        >
+        <button type="button" id="insights-search-clear" class="search-clear" aria-label="{{ t.common.clear_search }}" hidden>
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <button type="submit" class="btn btn-primary">{{ t.insights.load_btn }}</button>
+      <div id="insights-search-results" class="search-results" role="listbox" hidden></div>
+    </form>
+  </div>
+</header>
+
+<div id="insights-status" class="status-bar" role="status" aria-live="polite" hidden></div>
+
+<div id="insights-content" class="insights-flow" hidden>
+  <!-- Next 7 days: line chart (temperature) and bar chart (rain) -->
+  <section class="insights-group" aria-label="{{ t.insights.next_7_days }}">
+    <div class="section-header">
+      <h2 class="section-heading">{{ t.insights.next_7_days }}</h2>
+      <span class="section-sub">Open-Meteo Forecast</span>
+    </div>
+
+    <div class="chart-pair">
+      <div class="chart-panel">
+        <div class="chart-head">
+          <h3 class="chart-title">{{ t.insights.temperature }}</h3>
+          <span class="chart-unit">°C</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart-temp-7d" aria-label="Next 7 days temperature line chart"></canvas>
+        </div>
+        <p id="summary-temp-7d" class="chart-summary">—</p>
+      </div>
+
+      <div class="chart-panel">
+        <div class="chart-head">
+          <h3 class="chart-title">Rainfall</h3>
+          <span class="chart-unit">mm per day</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart-rain-7d" aria-label="Next 7 days rainfall bar chart"></canvas>
+        </div>
+        <p id="summary-rain-7d" class="chart-summary">—</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Past 30 days from Historical Weather API -->
+  <section class="insights-group" aria-label="Past 30 days weather">
+    <div class="section-header">
+      <h2 class="section-heading">Past 30 days</h2>
+      <span id="past-window-label" class="section-sub">Historical archive</span>
+    </div>
+
+    <div class="chart-panel chart-panel-wide">
+      <div class="chart-head">
+        <h3 class="chart-title">Daily high and low temperature</h3>
+        <span class="chart-unit">°C</span>
+      </div>
+      <div class="chart-box chart-box-tall">
+        <canvas id="chart-past-30d" aria-label="Past 30 days temperature line chart"></canvas>
+      </div>
+      <p id="summary-past-30d" class="chart-summary">—</p>
+    </div>
+  </section>
+
+  <!-- Same dates over the last 5 years -->
+  <section class="insights-group" aria-label="5-year comparison">
+    <div class="section-header">
+      <h2 class="section-heading">Same dates, last 5 years</h2>
+      <span id="five-year-dates-label" class="section-sub">Average daily high (°C)</span>
+    </div>
+
+    <div class="chart-panel chart-panel-wide">
+      <div class="chart-head">
+        <h3 class="chart-title">Average high temperature vs. past years</h3>
+        <span class="chart-unit">°C</span>
+      </div>
+      <div class="chart-box">
+        <canvas id="chart-five-year" aria-label="5-year same week temperature bar chart"></canvas>
+      </div>
+      <p id="summary-five-year" class="chart-summary">—</p>
+    </div>
+  </section>
+
+  <!-- Two-place side-by-side comparison -->
+  <section class="insights-group" aria-label="Compare two places">
+    <div class="section-header">
+      <h2 class="section-heading">Compare two places</h2>
+      <span class="section-sub">Next 7 days</span>
+    </div>
+
+    <div class="compare-controls">
+      <div class="compare-picker">
+        <span class="picker-label">
+          <span class="swatch swatch-green" aria-hidden="true"></span>
+          Place A: <strong id="compare-label-a">—</strong>
+        </span>
+      </div>
+
+      <form id="compare-search-form" class="search-form compare-form" autocomplete="off">
+        <div class="search-input-wrap">
+          <span class="search-icon" data-icon="search"></span>
+          <input
+            type="text"
+            id="compare-search-input"
+            class="search-input"
+            placeholder="Search Place B to compare"
+            aria-label="Search second place to compare"
+          >
+          <button type="button" id="compare-search-clear" class="search-clear" aria-label="Clear second place" hidden>
+            <span data-icon="x"></span>
+          </button>
+        </div>
+        <button type="submit" class="btn btn-secondary">Compare</button>
+        <div id="compare-search-results" class="search-results" role="listbox" hidden></div>
+      </form>
+    </div>
+
+    <div id="compare-status" class="status-bar" role="status" aria-live="polite" hidden></div>
+
+    <div class="compare-grid">
+      <div class="chart-panel">
+        <div class="chart-head">
+          <h3 class="chart-title">Daily high temperature</h3>
+          <span class="chart-unit">°C</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart-compare" aria-label="Two-place temperature comparison line chart"></canvas>
+        </div>
+        <p id="summary-compare" class="chart-summary">—</p>
+      </div>
+
+      <div class="compare-table-wrap">
+        <h3 class="mini-heading">Side-by-side summary</h3>
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th id="th-place-a">Place A</th>
+              <th id="th-place-b">Place B</th>
+            </tr>
+          </thead>
+          <tbody id="compare-table-body">
+            <tr>
+              <td>Avg high</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>Avg low</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>Total rain</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>Warmest day</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Compare global weather models available in Open-Meteo -->
+  <section class="insights-group" aria-label="Compare weather models">
+    <div class="section-header">
+      <h2 class="section-heading">Compare weather models</h2>
+      <span class="section-sub">ECMWF IFS · NOAA GFS · DWD ICON (Open-Meteo)</span>
+    </div>
+
+    <div id="models-status" class="status-bar" role="status" aria-live="polite" hidden></div>
+
+    <div class="compare-grid">
+      <div class="chart-panel">
+        <div class="chart-head">
+          <h3 class="chart-title">7-day daily high by model</h3>
+          <span id="models-unit-label" class="chart-unit">°C</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="chart-models" aria-label="Weather model comparison line chart"></canvas>
+        </div>
+        <p id="summary-models" class="chart-summary">—</p>
+      </div>
+
+      <div class="compare-table-wrap">
+        <h3 class="mini-heading">7-day averages</h3>
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Avg high</th>
+              <th>Total rain</th>
+            </tr>
+          </thead>
+          <tbody id="models-table-body">
+            <tr>
+              <td>ECMWF IFS</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>NOAA GFS</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>DWD ICON</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/insights.js') }}"></script>
+{% endblock %}

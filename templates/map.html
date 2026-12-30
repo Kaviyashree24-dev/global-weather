@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+  crossorigin=""
+>
+{% endblock %}
+
+{% block content %}
+<header class="home-header">
+  <h1 class="site-heading">{{ t.map.heading }}</h1>
+  <p class="page-subtitle">{{ t.map.subtitle }}</p>
+
+  <div class="search-toolbar map-toolbar">
+    <form id="map-search-form" class="search-form" autocomplete="off">
+      <div class="search-input-wrap">
+        <span class="search-icon" data-icon="search"></span>
+        <input
+          type="text"
+          id="map-search-input"
+          class="search-input"
+          placeholder="{{ t.map.search_placeholder }}"
+          aria-label="{{ t.map.search_placeholder }}"
+        >
+        <button type="button" id="map-search-clear" class="search-clear" aria-label="{{ t.common.clear_search }}" hidden>
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <button type="submit" class="btn btn-primary">{{ t.map.find_btn }}</button>
+      <div id="map-search-results" class="search-results" role="listbox" hidden></div>
+    </form>
+
+    <button type="button" id="map-locate-btn" class="btn btn-secondary">
+      <span class="btn-icon" data-icon="crosshair"></span>
+      <span>{{ t.map.my_location }}</span>
+    </button>
+  </div>
+</header>
+
+<div id="map-status-wrap" class="map-status-wrap" hidden>
+  <div id="map-status-bar" class="status-bar" role="status" aria-live="polite" hidden></div>
+  <button type="button" id="map-retry-btn" class="btn btn-secondary btn-sm map-retry-btn" hidden>{{ t.common.retry }}</button>
+</div>
+
+<div class="map-layout">
+  <section class="map-frame" aria-label="{{ t.map.heading }}">
+    <div class="map-view-bar">
+      <div class="map-bar-controls">
+        <div class="map-layer-switch" role="group" aria-label="Map style">
+          <button type="button" class="map-layer-btn is-active" data-map-layer="dark" aria-pressed="true">{{ t.map.view_dark }}</button>
+          <button type="button" class="map-layer-btn" data-map-layer="light" aria-pressed="false">{{ t.map.view_light }}</button>
+          <button type="button" class="map-layer-btn" data-map-layer="satellite" aria-pressed="false">{{ t.map.view_satellite }}</button>
+        </div>
+        <button type="button" id="rain-layer-toggle" class="map-rain-toggle is-active" aria-pressed="true">
+          <span class="btn-icon" data-icon="rain" data-icon-size="icon-xs"></span>
+          <span>{{ t.map.rain_layer_toggle }}</span>
+        </button>
+      </div>
+      <span id="map-credit-note" class="map-credit-note">© OpenStreetMap contributors</span>
+    </div>
+    <div id="world-map" class="world-map is-layer-dark"></div>
+    <div id="map-rain-legend" class="map-rain-legend" aria-label="{{ t.map.rain_layer_label }}">
+      <div class="rain-legend-top">
+        <span class="rain-legend-badge">{{ t.map.rain_layer_label }}</span>
+        <span id="rain-legend-meta" class="rain-legend-meta">{{ t.map.rain_grid_loading }}</span>
+      </div>
+      <div class="rain-legend-swatches">
+        <span class="rain-legend-item">
+          <span class="rain-swatch is-dry" aria-hidden="true"></span>
+          <span>{{ t.map.rain_dry }}</span>
+        </span>
+        <span class="rain-legend-item">
+          <span class="rain-swatch is-light" aria-hidden="true"></span>
+          <span>{{ t.map.rain_light }}</span>
+        </span>
+        <span class="rain-legend-item">
+          <span class="rain-swatch is-moderate" aria-hidden="true"></span>
+          <span>{{ t.map.rain_moderate }}</span>
+        </span>
+        <span class="rain-legend-item">
+          <span class="rain-swatch is-heavy" aria-hidden="true"></span>
+          <span>{{ t.map.rain_heavy }}</span>
+        </span>
+        <span class="rain-legend-item">
+          <span class="rain-swatch is-intense" aria-hidden="true"></span>
+          <span>{{ t.map.rain_intense }}</span>
+        </span>
+        <span class="rain-legend-unit">({{ t.map.rain_layer_unit }})</span>
+      </div>
+    </div>
+    <div class="map-slider-box" aria-label="{{ t.map.slider_label }}">
+      <div class="map-slider-head">
+        <label for="map-time-slider" class="map-slider-label">{{ t.map.slider_label }}</label>
+        <span id="map-slider-time" class="map-slider-time">{{ t.common.now }}</span>
+      </div>
+      <input type="range" id="map-time-slider" class="map-slider" min="0" max="47" value="0" step="1" disabled>
+      <div class="map-slider-ticks">
+        <span>{{ t.common.now }}</span>
+        <span>+24h</span>
+        <span>+48h</span>
+      </div>
+    </div>
+    <section class="rain-reports-box" aria-label="{{ t.map.reports_heading }}">
+      <div class="rain-reports-head">
+        <div>
+          <h2 class="rain-reports-title">{{ t.map.reports_heading }}</h2>
+          <p class="rain-reports-sub">{{ t.map.reports_badge }}</p>
+        </div>
+        <span id="report-count-pill" class="report-count-pill">{{ t.map.report_count_zero }}</span>
+      </div>
+
+      {% if current_user %}
+      <div class="rain-report-actions">
+        <button type="button" id="report-rain-btn" class="btn btn-report-rain" data-is-raining="1">
+          <span class="btn-icon" data-icon="rain" data-icon-size="icon-sm"></span>
+          <span>{{ t.map.report_raining_btn }}</span>
+        </button>
+        <button type="button" id="report-dry-btn" class="btn btn-secondary" data-is-raining="0">
+          <span class="btn-icon" data-icon="sun" data-icon-size="icon-sm"></span>
+          <span>{{ t.map.report_dry_btn }}</span>
+        </button>
+      </div>
+      {% else %}
+      <p class="rain-report-login">
+        {{ t.map.report_login_hint }}
+        <a href="{{ url_for('saved_page') }}">{{ t.saved.sign_in }}</a>
+      </p>
+      {% endif %}
+
+      <p id="report-status" class="report-status" role="status" aria-live="polite" hidden></p>
+      <p class="rain-report-privacy">{{ t.map.report_privacy_note }}</p>
+      <ul id="map-reports-list" class="map-reports-list" hidden></ul>
+    </section>
+
+    <p class="map-hint">{{ t.map.hint }}</p>
+  </section>
+
+  <aside class="map-panel" aria-label="Selected location weather">
+    <div class="map-panel-head">
+      <div>
+        <h2 id="map-place-name" class="map-place-name">—</h2>
+        <p id="map-place-meta" class="place-meta">—</p>
+        <p class="map-local-time-line">
+          <span>{{ t.common.local_time }}</span> · <span id="map-local-time">—</span>
+        </p>
+      </div>
+      <a id="open-home-link" href="{{ url_for('home_page') }}" class="panel-link">{{ t.common.open_on_home }}</a>
+    </div>
+
+    <div class="map-current">
+      <div class="map-temp-row">
+        <span id="map-temp" class="map-temp">—</span>
+        <span class="map-temp-unit">°C</span>
+      </div>
+      <div class="map-condition-row">
+        <span id="map-icon" class="map-condition-icon"></span>
+        <span id="map-condition" class="map-condition-label">—</span>
+      </div>
+    </div>
+
+    <dl class="map-metrics">
+      <div class="map-metric">
+        <dt>{{ t.home.rain_chance }}</dt>
+        <dd id="map-rain">—</dd>
+      </div>
+      <div class="map-metric">
+        <dt>{{ t.home.humidity }}</dt>
+        <dd id="map-humidity">—</dd>
+      </div>
+      <div class="map-metric">
+        <dt>{{ t.home.wind }}</dt>
+        <dd id="map-wind">—</dd>
+      </div>
+    </dl>
+
+    <div class="map-daily-wrap">
+      <h3 class="mini-heading">{{ t.map.forecast_7d }}</h3>
+      <ul id="map-daily-list" class="map-daily-list"></ul>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+  crossorigin=""
+></script>
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+{% endblock %}

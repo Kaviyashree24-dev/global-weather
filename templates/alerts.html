@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="home-header">
+  <h1 class="site-heading">{{ t.alerts.heading }}</h1>
+  <p class="page-subtitle">
+    {{ t.alerts.subtitle_prefix }} <strong id="alerts-place-label">—</strong> {{ t.alerts.subtitle_suffix }}
+  </p>
+
+  <div class="search-toolbar map-toolbar">
+    <form id="alerts-search-form" class="search-form" autocomplete="off">
+      <div class="search-input-wrap">
+        <span class="search-icon" data-icon="search"></span>
+        <input
+          type="text"
+          id="alerts-search-input"
+          class="search-input"
+          placeholder="{{ t.alerts.search_placeholder }}"
+          aria-label="{{ t.alerts.search_placeholder }}"
+        >
+        <button type="button" id="alerts-search-clear" class="search-clear" aria-label="{{ t.common.clear_search }}" hidden>
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <button type="submit" class="btn btn-primary">{{ t.alerts.check_btn }}</button>
+      <div id="alerts-search-results" class="search-results" role="listbox" hidden></div>
+    </form>
+  </div>
+</header>
+
+<div class="disclaimer-bar" role="note">
+  <span class="disclaimer-icon" data-icon="alert-triangle"></span>
+  <p>
+    <strong>{{ t.alerts.disclaimer_title }}</strong>
+    {{ t.alerts.disclaimer_body }}
+  </p>
+</div>
+
+<div id="alerts-status" class="status-bar" role="status" aria-live="polite" hidden></div>
+
+<section id="alerts-content" class="alerts-layout" hidden>
+  <div class="alerts-main-col">
+    <!-- Official government alerts from NDMA SACHET (kept separate from app warnings) -->
+    <section id="official-alerts-section" class="official-alerts-box" aria-label="{{ t.alerts.official_heading }}">
+      <div class="section-header">
+        <div>
+          <h2 class="section-heading official-heading">
+            <span data-icon="shield" data-icon-size="icon-sm"></span>
+            <span>{{ t.alerts.official_heading }}</span>
+          </h2>
+          <p class="section-sub">{{ t.alerts.official_sub }}</p>
+        </div>
+        <a href="https://sachet.ndma.gov.in/" target="_blank" rel="noopener noreferrer" class="panel-link">sachet.ndma.gov.in</a>
+      </div>
+
+      <p id="official-alerts-status" class="official-alerts-status">{{ t.alerts.official_loading }}</p>
+      <ul id="official-alerts-list" class="official-alerts-list" hidden></ul>
+    </section>
+
+    <!-- Rule-based App warnings (not official government alerts) -->
+    <section aria-label="{{ t.alerts.app_warnings_heading }}">
+      <div class="section-header">
+        <h2 class="section-heading">{{ t.alerts.app_warnings_heading }}</h2>
+        <span id="alerts-count" class="section-sub">—</span>
+      </div>
+
+      <div id="alerts-empty" class="alerts-empty" hidden>
+        <span class="alerts-empty-icon" data-icon="sun"></span>
+        <p class="alerts-empty-title">{{ t.alerts.no_warnings }}</p>
+        <p id="alerts-empty-sub" class="alerts-empty-sub"></p>
+      </div>
+
+      <ul id="alerts-list" class="alerts-list" hidden></ul>
+    </section>
+  </div>
+
+  <aside class="alerts-rules" aria-label="{{ t.alerts.limits_heading }}">
+    <div class="section-header">
+      <h3 class="section-heading">{{ t.alerts.limits_heading }}</h3>
+      <button type="button" class="text-action-btn" data-open-prefs>{{ t.alerts.edit_limits }}</button>
+    </div>
+    <dl id="thresholds-list" class="thresholds-list"></dl>
+
+    <div class="checked-places-box">
+      <h4 class="mini-heading">{{ t.alerts.places_checked }}</h4>
+      <ul id="checked-places-list" class="checked-places-list"></ul>
+    </div>
+  </aside>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/alerts.js') }}"></script>
+{% endblock %}

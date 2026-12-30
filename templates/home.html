@@ -1,0 +1,378 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="home-modern-wrap">
+  <h1 class="sr-only">{{ app_title }}</h1>
+
+  <!-- Compact search bar with inline location icon -->
+  <header class="home-header home-modern-header">
+    <div class="search-toolbar">
+      <form id="search-form" class="search-form" autocomplete="off">
+        <div class="search-input-wrap">
+          <span class="search-icon" data-icon="search"></span>
+          <input
+            type="text"
+            id="city-search-input"
+            class="search-input has-inline-actions"
+            placeholder="{{ t.common.search_city }}"
+            aria-label="{{ t.common.search_city }}"
+            aria-autocomplete="list"
+            aria-controls="search-results"
+          >
+          <button type="button" id="search-clear-btn" class="search-clear search-clear-offset" aria-label="{{ t.common.clear_search }}" hidden>
+            <span data-icon="x"></span>
+          </button>
+          <button
+            type="button"
+            id="locate-btn"
+            class="search-locate-btn"
+            aria-label="{{ t.common.use_my_location }}"
+            title="{{ t.common.use_my_location }}"
+          >
+            <span data-icon="crosshair" data-icon-size="icon-sm"></span>
+          </button>
+        </div>
+        <button type="submit" class="btn btn-primary">{{ t.common.search_btn }}</button>
+        <div id="search-results" class="search-results" role="listbox" hidden></div>
+      </form>
+    </div>
+  </header>
+
+  <!-- Prominent warning shown ONLY when Demo mode is active -->
+  <div id="demo-banner" class="demo-banner" role="alert" hidden>
+    <div class="demo-banner-copy">
+      <strong id="demo-banner-title">{{ t.demo.banner_title }}</strong>
+      <span id="demo-banner-text">{{ t.demo.banner_text }}</span>
+    </div>
+    <button type="button" id="demo-exit-btn" class="btn btn-secondary btn-sm">{{ t.demo.exit_btn }}</button>
+  </div>
+
+  <div id="status-bar" class="status-bar" role="status" aria-live="polite" hidden></div>
+
+  <section id="weather-view" class="home-modern-flow" hidden>
+    <!-- Small alert notice when warnings exist (app warnings, not official alerts) -->
+    <a id="home-alert-notice" class="home-alert-notice" href="{{ url_for('alerts_page') }}" hidden>
+      <span class="notice-icon" data-icon="alert-triangle"></span>
+      <span id="home-alert-text" class="notice-text"></span>
+      <span class="notice-link">{{ t.home.view_alerts }}</span>
+    </a>
+
+    <!-- Main Split Layout: Photo card on the LEFT (laptop) / TOP (phone), Charcoal panels on RIGHT / BELOW -->
+    <div class="home-split-grid">
+      <!-- LEFT / TOP: Realistic Full-Width Weather Photo Card -->
+      <div id="weather-hero" class="photo-hero scene-rain">
+        <img
+          id="hero-photo-a"
+          class="photo-hero-img is-active"
+          src="{{ url_for('static', filename='images/weather/rain.jpg') }}"
+          alt=""
+        >
+        <img
+          id="hero-photo-b"
+          class="photo-hero-img"
+          src="{{ url_for('static', filename='images/weather/rain.jpg') }}"
+          alt=""
+        >
+        <!-- Neutral charcoal scrim for crisp white text legibility (no dark blue) -->
+        <div class="photo-hero-scrim" aria-hidden="true"></div>
+
+        <!-- Subtle moving weather overlay (rain, snow, fog, storm; stops under reduced motion) -->
+        <div id="weather-scene" class="photo-weather-overlay" aria-hidden="true"></div>
+
+        <!-- Hidden legacy mount kept harmless for older selectors -->
+        <div id="lakeside-scene" hidden></div>
+
+        <!-- On-photo Foreground Content -->
+        <div class="photo-hero-content">
+          <!-- Top row: Place name + Save, Share, Sound icon buttons -->
+          <div class="photo-top-row">
+            <div class="place-heading-col">
+              <h2 id="place-name" class="photo-place-name">—</h2>
+              <p id="place-meta" class="photo-place-meta">—</p>
+              <p class="photo-local-time-line">
+                <span>{{ t.common.local_time }}</span> · <span id="metric-local-time">—</span>
+              </p>
+            </div>
+            <div class="photo-actions">
+              <button
+                type="button"
+                id="home-save-btn"
+                class="photo-icon-btn"
+                aria-label="{{ t.home.save_place }}"
+                title="{{ t.home.save_place }}"
+              >
+                <span data-icon="bookmark" data-icon-size="icon-sm"></span>
+              </button>
+              <button
+                type="button"
+                id="home-share-btn"
+                class="photo-icon-btn"
+                aria-label="{{ t.home.share }}"
+                title="{{ t.home.share }}"
+              >
+                <span data-icon="share" data-icon-size="icon-sm"></span>
+              </button>
+              <button
+                type="button"
+                id="sound-toggle-btn"
+                class="photo-icon-btn"
+                aria-pressed="false"
+                aria-label="{{ t.scene.sound_off }}"
+                title="{{ t.scene.sound_off }}"
+              >
+                <span id="sound-toggle-icon" data-icon="volume-x" data-icon-size="icon-sm"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Center/Bottom reading: Large temp, condition, feels like (ONCE), high & low -->
+          <div class="photo-reading-block">
+            <div class="photo-temp-row">
+              <span id="current-temp" class="photo-temp-num">—</span>
+              <span id="current-temp-unit" class="photo-temp-unit">°C</span>
+              <span id="current-icon" class="photo-cond-icon"></span>
+            </div>
+            <p id="current-condition" class="photo-condition">—</p>
+            <p id="current-feels" class="photo-feels">{{ t.home.feels_like }} —</p>
+
+            <div class="photo-hilo-row">
+              <span id="hero-hi-lo" class="photo-hilo-pill">—</span>
+              <span id="updated-time" class="photo-updated">—</span>
+            </div>
+          </div>
+
+          <p id="photo-credit-text" class="photo-credit">{{ t.home.photo_credit }}</p>
+        </div>
+      </div>
+
+      <!-- RIGHT / BELOW: Charcoal Panels with Orange Accent -->
+      <div class="home-panels-col">
+        <!-- Panel 1: Today's forecast -->
+        <section class="dark-panel" aria-label="{{ t.home.today_forecast }}">
+          <div class="dark-panel-head">
+            <h3 class="dark-panel-title">
+              <span class="orange-dot" aria-hidden="true"></span>
+              {{ t.home.today_forecast }}
+            </h3>
+          </div>
+          <p id="plain-summary" class="dark-summary">—</p>
+
+          <dl id="metrics-strip" class="dark-metrics-grid">
+            <div class="dark-metric">
+              <dt>{{ t.home.humidity }}</dt>
+              <dd id="metric-humidity">—</dd>
+            </div>
+            <div class="dark-metric">
+              <dt>{{ t.home.wind }}</dt>
+              <dd id="metric-wind">—</dd>
+            </div>
+            <div class="dark-metric">
+              <dt>{{ t.home.rain_chance }}</dt>
+              <dd id="metric-rain">—</dd>
+            </div>
+            <div id="metric-aqi-item" class="dark-metric">
+              <dt>{{ t.home.air_quality }}</dt>
+              <dd id="metric-aqi">—</dd>
+            </div>
+            <div class="dark-metric">
+              <dt>{{ t.home.uv_index }}</dt>
+              <dd id="metric-uv">—</dd>
+            </div>
+            <div class="dark-metric">
+              <dt>{{ t.home.dew_point }}</dt>
+              <dd id="metric-dew">—</dd>
+            </div>
+            <div class="dark-metric">
+              <dt>{{ t.home.pressure }}</dt>
+              <dd id="metric-pressure">—</dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- Wear and carry: up to 3 short rule-based tips from real forecast data -->
+        <section id="wear-carry-panel" class="dark-panel wear-carry-panel" aria-label="{{ t.home.wear_title }}">
+          <div class="dark-panel-head">
+            <h3 class="dark-panel-title">{{ t.home.wear_title }}</h3>
+          </div>
+          <ul id="wear-carry-list" class="wear-carry-list"></ul>
+        </section>
+
+        <!-- Panel 2: Upcoming hours with Temp / Wind / Rain / UV / Pressure tabs + icons + line graph -->
+        <section class="dark-panel" aria-label="{{ t.home.upcoming_hours }}">
+          <div class="dark-panel-head">
+            <h3 class="dark-panel-title">{{ t.home.upcoming_hours }}</h3>
+          </div>
+
+          <div class="hourly-metric-tabs" role="tablist" aria-label="{{ t.home.upcoming_hours }}">
+            <button type="button" class="metric-tab-btn is-active" data-hourly-tab="temp" role="tab" aria-selected="true">{{ t.home.tab_temp }}</button>
+            <button type="button" class="metric-tab-btn" data-hourly-tab="wind" role="tab" aria-selected="false">{{ t.home.tab_wind }}</button>
+            <button type="button" class="metric-tab-btn" data-hourly-tab="rain" role="tab" aria-selected="false">{{ t.home.tab_rain }}</button>
+            <button type="button" class="metric-tab-btn" data-hourly-tab="uv" role="tab" aria-selected="false">{{ t.home.tab_uv }}</button>
+            <button type="button" class="metric-tab-btn" data-hourly-tab="pressure" role="tab" aria-selected="false">{{ t.home.tab_pressure }}</button>
+          </div>
+
+          <div id="hourly-strip" class="dark-hourly-strip"></div>
+
+          <div class="hourly-chart-wrap">
+            <canvas id="home-hourly-chart" aria-label="Hourly forecast line graph"></canvas>
+          </div>
+        </section>
+
+        <!-- Panel 3: Next hours rain bars + Round 12-hour Rain clock -->
+        <div class="rain-outlook-grid">
+          <section class="dark-panel" aria-label="{{ t.home.next_hours }}">
+            <div class="dark-panel-head">
+              <h3 class="dark-panel-title">{{ t.home.next_hours }}</h3>
+              <span id="next-hours-total" class="orange-badge">0 mm</span>
+            </div>
+            <p id="next-hours-summary" class="dark-sub-copy">—</p>
+            <div id="next-hours-bars" class="rain-bars-grid" aria-label="{{ t.home.next_hours_rain }}"></div>
+          </section>
+
+          <section class="dark-panel rain-clock-panel" aria-label="{{ t.home.rain_clock }}">
+            <div class="dark-panel-head">
+              <h3 class="dark-panel-title">{{ t.home.rain_clock }}</h3>
+            </div>
+            <div class="rain-clock-wrap">
+              <svg id="rain-clock-svg" class="rain-clock-svg" viewBox="0 0 180 180" role="img" aria-label="{{ t.home.rain_clock }}"></svg>
+            </div>
+            <p id="rain-clock-summary" class="rain-clock-summary">—</p>
+            <div class="rain-clock-legend" aria-hidden="true">
+              <span><i class="rc-swatch rc-dry"></i>{{ t.home.rain_clock_dry }}</span>
+              <span><i class="rc-swatch rc-low"></i>{{ t.home.rain_clock_low }}</span>
+              <span><i class="rc-swatch rc-high"></i>{{ t.home.rain_clock_high }}</span>
+            </div>
+          </section>
+        </div>
+
+        <!-- Panel 4: Forecast trust meter (3 Open-Meteo weather models) -->
+        <section id="trust-meter-panel" class="dark-panel trust-meter-panel" aria-label="{{ t.home.trust_title }}">
+          <div class="dark-panel-head">
+            <div>
+              <h3 class="dark-panel-title">{{ t.home.trust_title }}</h3>
+              <p class="dark-panel-sub">{{ t.home.trust_sub }}</p>
+            </div>
+            <span id="trust-badge" class="trust-badge">—</span>
+          </div>
+
+          <div id="trust-bars" class="trust-bars" aria-hidden="true">
+            <span class="trust-seg"></span>
+            <span class="trust-seg"></span>
+            <span class="trust-seg"></span>
+          </div>
+
+          <p id="trust-reason" class="dark-sub-copy trust-reason">{{ t.home.trust_loading }}</p>
+          <button type="button" id="trust-retry-btn" class="btn btn-secondary btn-sm" hidden>{{ t.common.retry }}</button>
+
+          <ul id="trust-models-list" class="trust-models-list" hidden></ul>
+
+          <p class="trust-disclaimer">{{ t.home.trust_disclaimer }}</p>
+        </section>
+
+        <!-- Panel 5: 7-day forecast -->
+        <section class="dark-panel" aria-label="{{ t.home.forecast_7d }}">
+          <div class="dark-panel-head">
+            <h3 class="dark-panel-title">{{ t.home.forecast_7d }}</h3>
+            <span id="daily-unit-label" class="dark-panel-sub">{{ t.home.low_high.format(unit='°C') }}</span>
+          </div>
+          <ul id="daily-list" class="dark-daily-list"></ul>
+        </section>
+      </div>
+    </div>
+
+    <!-- Supporting tools kept cleanly below in matching charcoal panels -->
+    <div class="home-extras-grid">
+      <!-- Best time to go out -->
+      <section class="dark-panel" aria-label="{{ t.best_time.heading }}">
+        <div class="dark-panel-head best-time-head-dark">
+          <div>
+            <h3 class="dark-panel-title">{{ t.best_time.heading }}</h3>
+            <p class="dark-panel-sub">{{ t.best_time.sub }}</p>
+          </div>
+          <div class="activity-tabs" role="tablist" aria-label="{{ t.best_time.heading }}">
+            <button type="button" class="activity-tab is-active" data-activity="travel" role="tab" aria-selected="true">{{ t.best_time.travel }}</button>
+            <button type="button" class="activity-tab" data-activity="walking" role="tab" aria-selected="false">{{ t.best_time.walking }}</button>
+            <button type="button" class="activity-tab" data-activity="drying_clothes" role="tab" aria-selected="false">{{ t.best_time.drying_clothes }}</button>
+          </div>
+        </div>
+        <div id="best-time-result" class="best-time-result-dark" aria-live="polite">
+          <p id="best-time-window" class="best-time-window">—</p>
+          <p id="best-time-reason" class="best-time-reason">—</p>
+        </div>
+      </section>
+
+      <!-- Today's notes & AQI detail -->
+      <section class="dark-panel" aria-label="{{ t.home.notes_today }}">
+        <div class="dark-panel-head">
+          <h3 class="dark-panel-title">{{ t.home.notes_today }}</h3>
+        </div>
+        <ul id="notes-list" class="notes-list dark-notes-list"></ul>
+
+        <div class="aqi-detail-dark" id="aqi-detail">
+          <h4 class="dark-mini-heading">{{ t.home.air_quality }}</h4>
+          <p id="aqi-summary" class="aqi-summary">—</p>
+          <p id="aqi-readings" class="aqi-readings"></p>
+        </div>
+
+        <p class="small-village-hint">
+          {{ t.home.village_hint }}
+          <a href="{{ url_for('map_page') }}">{{ t.nav.map }}</a>.
+        </p>
+      </section>
+    </div>
+
+    <!-- Rain push notifications opt-in bar -->
+    <section class="dark-panel rain-push-bar-dark" aria-label="{{ t.home.rain_notifications }}">
+      <div class="rain-push-info">
+        <span class="rain-push-icon" data-icon="bell"></span>
+        <div>
+          <p class="rain-push-title">{{ t.home.rain_notifications }}</p>
+          <p id="push-status-text" class="rain-push-sub">{{ t.home.push_desc }}</p>
+        </div>
+      </div>
+      <div class="rain-push-actions">
+        <button type="button" id="push-enable-btn" class="btn btn-primary">{{ t.home.turn_on_rain }}</button>
+        <button type="button" id="push-test-btn" class="btn btn-secondary" hidden>{{ t.home.send_test }}</button>
+        <button type="button" id="push-disable-btn" class="btn btn-secondary" hidden>{{ t.home.turn_off }}</button>
+      </div>
+    </section>
+
+    <!-- Clearly labelled Demo mode bar -->
+    <section class="dark-panel demo-bar-dark" aria-label="{{ t.demo.bar_label }}">
+      <span class="demo-bar-label"><strong>{{ t.demo.bar_title }}</strong> — {{ t.demo.bar_label }}</span>
+      <div class="demo-bar-actions">
+        <button type="button" class="btn btn-secondary btn-sm demo-bar-btn" data-demo="rain">{{ t.demo.rain_btn }}</button>
+        <button type="button" class="btn btn-secondary btn-sm demo-bar-btn" data-demo="storm">{{ t.demo.storm_btn }}</button>
+        <button type="button" class="btn btn-secondary btn-sm demo-bar-btn" data-demo="heat">{{ t.demo.heat_btn }}</button>
+        <label class="scene-preview-wrap" for="scene-preview-select">
+          <span class="scene-preview-label">{{ t.scene.preview_label }}</span>
+          <select id="scene-preview-select" class="scene-preview-select">
+            <option value="live">{{ t.scene.live }}</option>
+            <option value="clear-day">{{ t.scene.clear_day }}</option>
+            <option value="clear-night">{{ t.scene.clear_night }}</option>
+            <option value="cloudy-day">{{ t.scene.cloudy }}</option>
+            <option value="windy">{{ t.scene.windy }}</option>
+            <option value="drizzle">{{ t.scene.drizzle }}</option>
+            <option value="rain">{{ t.scene.rain }}</option>
+            <option value="heavy-rain">{{ t.scene.heavy_rain }}</option>
+            <option value="thunderstorm">{{ t.scene.thunderstorm }}</option>
+            <option value="heat">{{ t.scene.heat }}</option>
+            <option value="fog">{{ t.scene.fog }}</option>
+            <option value="snow-light">{{ t.scene.snow_light }}</option>
+            <option value="snow">{{ t.scene.snow }}</option>
+            <option value="snow-heavy">{{ t.scene.snow_heavy }}</option>
+          </select>
+        </label>
+      </div>
+    </section>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/audio.js') }}"></script>
+<script src="{{ url_for('static', filename='js/scenes.js') }}"></script>
+<script src="{{ url_for('static', filename='js/demo.js') }}"></script>
+<script src="{{ url_for('static', filename='js/home.js') }}"></script>
+{% endblock %}

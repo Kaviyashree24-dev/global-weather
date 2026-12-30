@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="home-header">
+  <h1 class="site-heading">{{ t.about.heading }}</h1>
+  <p class="page-subtitle">{{ t.about.subtitle }}</p>
+</header>
+
+<div class="about-layout">
+  <section class="about-panel">
+    <h2 class="eval-title">{{ t.about.purpose_heading }}</h2>
+    <p class="about-text">{{ t.about.purpose_body }}</p>
+  </section>
+
+  <section class="about-panel">
+    <h2 class="eval-title">{{ t.about.sources_heading }}</h2>
+    <ul class="about-list">
+      <li><strong>Open-Meteo Geocoding API</strong> — {{ t.about.src_geocoding }}</li>
+      <li><strong>Open-Meteo Forecast API</strong> — {{ t.about.src_forecast }}</li>
+      <li><strong>Open-Meteo Historical Weather API</strong> — {{ t.about.src_archive }}</li>
+      <li><strong>Open-Meteo Air Quality API</strong> — {{ t.about.src_aqi }}</li>
+      <li><strong>OpenStreetMap &amp; Leaflet</strong> — {{ t.about.src_map }}</li>
+      <li><strong>Chart.js &amp; scikit-learn</strong> — {{ t.about.src_libs }}</li>
+    </ul>
+  </section>
+
+  <section class="about-panel">
+    <h2 class="eval-title">{{ t.about.demo_heading }}</h2>
+    <p class="about-text">{{ t.about.demo_body }}</p>
+    <p class="about-actions">
+      <a href="{{ url_for('home_page') }}?demo=rain" class="btn btn-secondary btn-sm">{{ t.demo.rain_btn }}</a>
+      <a href="{{ url_for('home_page') }}?demo=storm" class="btn btn-secondary btn-sm">{{ t.demo.storm_btn }}</a>
+      <a href="{{ url_for('home_page') }}?demo=heat" class="btn btn-secondary btn-sm">{{ t.demo.heat_btn }}</a>
+    </p>
+  </section>
+
+  <section class="about-panel">
+    <h2 class="eval-title">{{ t.about.notes_heading }}</h2>
+    <ul class="about-list">
+      <li>{{ t.about.note_alerts }}</li>
+      <li>{{ t.about.note_tracker }}</li>
+      <li>{{ t.about.note_reports }}</li>
+      <li>{{ t.about.note_demo }}</li>
+      <li>{{ t.about.note_model }}</li>
+    </ul>
+  </section>
+
+  {% if metrics %}
+  <section class="about-panel">
+    <h2 class="eval-title">{{ t.about.model_heading }}</h2>
+    <p class="about-text">
+      {{ t.about.model_summary }}
+      ({{ metrics.train_years }}, {{ "{:,}".format(metrics.train_rows) }} training rows; tested on {{ metrics.test_year }}).
+    </p>
+    <div class="table-scroll">
+      <table class="data-table eval-table">
+        <thead>
+          <tr>
+            <th>Split ({{ metrics.test_year }})</th>
+            <th>Max temp error</th>
+            <th>Min temp error</th>
+            <th>Rain accuracy</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Seen cities ({{ "{:,}".format(metrics.test_seen_cities.random_forest.rows) }} days)</td>
+            <td>{{ "%.2f"|format(metrics.test_seen_cities.random_forest.temp_max_mae) }}°C (base {{ "%.2f"|format(metrics.test_seen_cities.baseline.temp_max_mae) }}°C)</td>
+            <td>{{ "%.2f"|format(metrics.test_seen_cities.random_forest.temp_min_mae) }}°C (base {{ "%.2f"|format(metrics.test_seen_cities.baseline.temp_min_mae) }}°C)</td>
+            <td>{{ "%.1f"|format(metrics.test_seen_cities.random_forest.rain_accuracy * 100) }}% (base {{ "%.1f"|format(metrics.test_seen_cities.baseline.rain_accuracy * 100) }}%)</td>
+          </tr>
+          <tr>
+            <td>New held-out cities ({{ "{:,}".format(metrics.test_new_locations.random_forest.rows) }} days)</td>
+            <td>{{ "%.2f"|format(metrics.test_new_locations.random_forest.temp_max_mae) }}°C (base {{ "%.2f"|format(metrics.test_new_locations.baseline.temp_max_mae) }}°C)</td>
+            <td>{{ "%.2f"|format(metrics.test_new_locations.random_forest.temp_min_mae) }}°C (base {{ "%.2f"|format(metrics.test_new_locations.baseline.temp_min_mae) }}°C)</td>
+            <td>{{ "%.1f"|format(metrics.test_new_locations.random_forest.rain_accuracy * 100) }}% (base {{ "%.1f"|format(metrics.test_new_locations.baseline.rain_accuracy * 100) }}%)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

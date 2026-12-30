@@ -1,0 +1,215 @@
+{
+  "trained_at": "2026-12-29",
+  "data_start": "2021-01-01",
+  "data_end": "2026-12-24",
+  "train_years": "2021-2025",
+  "test_year": 2026,
+  "rain_threshold_mm": 1.0,
+  "feature_columns": [
+    "latitude",
+    "longitude",
+    "elevation",
+    "month",
+    "day_of_year",
+    "temp_max_lag0",
+    "temp_min_lag0",
+    "humidity_lag0",
+    "pressure_lag0",
+    "wind_lag0",
+    "rain_lag0",
+    "temp_max_lag1",
+    "temp_min_lag1",
+    "humidity_lag1",
+    "pressure_lag1",
+    "wind_lag1",
+    "rain_lag1",
+    "temp_max_lag2",
+    "temp_min_lag2",
+    "humidity_lag2",
+    "pressure_lag2",
+    "wind_lag2",
+    "rain_lag2"
+  ],
+  "train_rows": 29168,
+  "train_cities": [
+    "Bengaluru, India",
+    "Mumbai, India",
+    "New Delhi, India",
+    "Singapore, Singapore",
+    "Tokyo, Japan",
+    "Beijing, China",
+    "Dubai, UAE",
+    "Nairobi, Kenya",
+    "London, UK",
+    "Berlin, Germany",
+    "Oslo, Norway",
+    "Reykjavik, Iceland",
+    "New York, USA",
+    "Phoenix, USA",
+    "Denver, USA",
+    "Sydney, Australia"
+  ],
+  "holdout_cities": [
+    "Mysuru, India",
+    "Madrid, Spain",
+    "Chicago, USA",
+    "Cape Town, South Africa"
+  ],
+  "test_seen_cities": {
+    "random_forest": {
+      "rows": 5728,
+      "rain_rate": 0.3598,
+      "temp_max_mae": 1.73,
+      "temp_min_mae": 1.31,
+      "rain_accuracy": 0.7826,
+      "rain_precision": 0.7547,
+      "rain_recall": 0.5866
+    },
+    "baseline": {
+      "rows": 5728,
+      "rain_rate": 0.3598,
+      "temp_max_mae": 1.87,
+      "temp_min_mae": 1.41,
+      "rain_accuracy": 0.7615,
+      "rain_precision": 0.6689,
+      "rain_recall": 0.6676
+    }
+  },
+  "test_new_locations": {
+    "random_forest": {
+      "rows": 1432,
+      "rain_rate": 0.3038,
+      "temp_max_mae": 2.12,
+      "temp_min_mae": 1.38,
+      "rain_accuracy": 0.7696,
+      "rain_precision": 0.6996,
+      "rain_recall": 0.423
+    },
+    "baseline": {
+      "rows": 1432,
+      "rain_rate": 0.3038,
+      "temp_max_mae": 2.21,
+      "temp_min_mae": 1.49,
+      "rain_accuracy": 0.7584,
+      "rain_precision": 0.6023,
+      "rain_recall": 0.6023
+    }
+  },
+  "feature_importance": {
+    "method": "permutation_importance",
+    "split": "2026 test data (seen and held-out cities)",
+    "rows": 7160,
+    "n_repeats": 5,
+    "max_temp": [
+      {
+        "feature": "temp_max_lag0",
+        "label": "Today's high temperature",
+        "importance": 8.362,
+        "std": 0.046,
+        "unit": "\u00b0C"
+      },
+      {
+        "feature": "temp_min_lag2",
+        "label": "Low temperature (2 days ago)",
+        "importance": 0.139,
+        "std": 0.004,
+        "unit": "\u00b0C"
+      },
+      {
+        "feature": "temp_max_lag2",
+        "label": "High temperature (2 days ago)",
+        "importance": 0.126,
+        "std": 0.004,
+        "unit": "\u00b0C"
+      },
+      {
+        "feature": "latitude",
+        "label": "Latitude",
+        "importance": 0.107,
+        "std": 0.002,
+        "unit": "\u00b0C"
+      },
+      {
+        "feature": "pressure_lag0",
+        "label": "Today's air pressure",
+        "importance": 0.075,
+        "std": 0.002,
+        "unit": "\u00b0C"
+      }
+    ],
+    "min_temp": [
+      {
+        "feature": "temp_min_lag0",
+        "label": "Today's low temperature",
+        "importance": 7.63,
+        "std": 0.026,
+        "unit": "\u00b0C"
+      },
+      {
+        "feature": "temp_max_lag0",
+        "label": "Today's high temperature",
+        "importance": 0.401,
+        "std": 0.004,
+        "unit": "\u00b0C"
+      },
+      {
+        "feature": "temp_min_lag2",
+        "label": "Low temperature (2 days ago)",
+        "importance": 0.213,
+        "std": 0.002,
+        "unit": "\u00b0C"
+      },
+      {
+        "feature": "temp_min_lag1",
+        "label": "Yesterday's low temperature",
+        "importance": 0.14,
+        "std": 0.002,
+        "unit": "\u00b0C"
+      },
+      {
+        "feature": "rain_lag0",
+        "label": "Today's rain",
+        "importance": 0.033,
+        "std": 0.004,
+        "unit": "\u00b0C"
+      }
+    ],
+    "rain": [
+      {
+        "feature": "rain_lag0",
+        "label": "Today's rain",
+        "importance": 6.48,
+        "std": 0.27,
+        "unit": "pct"
+      },
+      {
+        "feature": "humidity_lag0",
+        "label": "Today's humidity",
+        "importance": 1.749,
+        "std": 0.217,
+        "unit": "pct"
+      },
+      {
+        "feature": "temp_min_lag0",
+        "label": "Today's low temperature",
+        "importance": 0.927,
+        "std": 0.2,
+        "unit": "pct"
+      },
+      {
+        "feature": "pressure_lag0",
+        "label": "Today's air pressure",
+        "importance": 0.768,
+        "std": 0.147,
+        "unit": "pct"
+      },
+      {
+        "feature": "latitude",
+        "label": "Latitude",
+        "importance": 0.634,
+        "std": 0.17,
+        "unit": "pct"
+      }
+    ]
+  }
+}

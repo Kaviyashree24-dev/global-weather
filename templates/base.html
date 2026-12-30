@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ app_title }}</title>
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e4d3b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpolygon points='16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="page-{{ active_page or 'home' }}{% if lang == 'ta' %} lang-ta{% endif %}">
+  <div class="app-shell">
+    <!-- Left navigation on desktop, fixed bottom bar on phones -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand">
+        <span class="brand-mark" data-icon="compass"></span>
+        <a href="{{ url_for('home_page') }}" class="brand-title">{{ app_title }}</a>
+      </div>
+
+      <nav class="nav-list">
+        <a href="{{ url_for('home_page') }}" class="nav-item {% if active_page == 'home' %}is-active{% endif %}">
+          <span class="nav-icon" data-icon="home"></span>
+          <span class="nav-label">{{ t.nav.home }}</span>
+        </a>
+        <a href="{{ url_for('map_page') }}" class="nav-item {% if active_page == 'map' %}is-active{% endif %}">
+          <span class="nav-icon" data-icon="map"></span>
+          <span class="nav-label">{{ t.nav.map }}</span>
+        </a>
+        <a href="{{ url_for('insights_page') }}" class="nav-item {% if active_page == 'insights' %}is-active{% endif %}">
+          <span class="nav-icon" data-icon="bar-chart"></span>
+          <span class="nav-label">{{ t.nav.insights }}</span>
+        </a>
+        <a href="{{ url_for('alerts_page') }}" class="nav-item {% if active_page == 'alerts' %}is-active{% endif %}">
+          <span class="nav-icon" data-icon="alert-triangle"></span>
+          <span class="nav-label">{{ t.nav.alerts }}</span>
+        </a>
+        <a href="{{ url_for('prediction_page') }}" class="nav-item nav-desktop-only {% if active_page == 'prediction' %}is-active{% endif %}">
+          <span class="nav-icon" data-icon="trending-up"></span>
+          <span class="nav-label">{{ t.nav.prediction }}</span>
+        </a>
+        <a href="{{ url_for('saved_page') }}" class="nav-item nav-desktop-only {% if active_page == 'saved' %}is-active{% endif %}">
+          <span class="nav-icon" data-icon="bookmark"></span>
+          <span class="nav-label">{{ t.nav.saved }}</span>
+        </a>
+        <button
+          type="button"
+          id="mobile-more-btn"
+          class="nav-item nav-mobile-only {% if active_page in ('prediction', 'saved', 'about') %}is-active{% endif %}"
+          aria-expanded="false"
+          aria-controls="mobile-more-menu"
+        >
+          <span class="nav-icon" data-icon="more-horizontal"></span>
+          <span class="nav-label">{{ t.nav.more }}</span>
+        </button>
+      </nav>
+
+      <!-- Mobile popover menu opened by the 5th bottom tab ("More") -->
+      <div id="mobile-more-menu" class="mobile-more-menu" role="menu" hidden>
+        <a href="{{ url_for('prediction_page') }}" class="mobile-more-item {% if active_page == 'prediction' %}is-active{% endif %}" role="menuitem">
+          <span data-icon="trending-up" data-icon-size="icon-sm"></span>
+          <span>{{ t.nav.prediction }}</span>
+        </a>
+        <a href="{{ url_for('saved_page') }}" class="mobile-more-item {% if active_page == 'saved' %}is-active{% endif %}" role="menuitem">
+          <span data-icon="bookmark" data-icon-size="icon-sm"></span>
+          <span>{{ t.nav.saved }}</span>
+        </a>
+      </div>
+
+      <div class="sidebar-footer">
+        <button type="button" id="open-prefs-btn" class="text-action-btn prefs-trigger">
+          <span data-icon="sliders" data-icon-size="icon-sm"></span>
+          <span>{{ t.nav.units_limits }}</span>
+        </button>
+        <a href="{{ url_for('about_page') }}" class="text-action-btn prefs-trigger {% if active_page == 'about' %}is-current-link{% endif %}">
+          <span data-icon="info" data-icon-size="icon-sm"></span>
+          <span>{{ t.nav.about }}</span>
+        </a>
+        {% if current_user %}
+        <p class="source-note">{{ t.nav.signed_in_as }}: <strong>{{ current_user.username }}</strong></p>
+        {% else %}
+        <p class="source-note">{{ t.nav.data_from }}</p>
+        {% endif %}
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <!-- Slim top header bar with Sign in / Account and language switch -->
+      <div class="top-utility-bar">
+        <span class="utility-mobile-title">{{ t.nav.short_title }}</span>
+        <div class="utility-right-group">
+          <a
+            href="{{ url_for('saved_page') }}#{{ 'account' if current_user else 'auth' }}"
+            id="utility-account-link"
+            class="utility-account-link {% if current_user %}is-signed-in{% endif %}"
+            aria-label="{{ current_user.username if current_user else t.saved.sign_in }}"
+            title="{{ current_user.username if current_user else t.saved.sign_in }}"
+          >
+            <span data-icon="user" data-icon-size="icon-sm"></span>
+            <span id="utility-account-label" class="utility-account-label">{{ current_user.username if current_user else t.saved.sign_in }}</span>
+          </a>
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button
+              type="button"
+              class="lang-btn {% if lang == 'en' %}is-active{% endif %}"
+              data-lang-choice="en"
+              aria-pressed="{{ 'true' if lang == 'en' else 'false' }}"
+            >EN</button>
+            <button
+              type="button"
+              class="lang-btn {% if lang == 'ta' %}is-active{% endif %}"
+              data-lang-choice="ta"
+              aria-pressed="{{ 'true' if lang == 'ta' else 'false' }}"
+            >தமிழ்</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-inner">
+        {% block content %}{% endblock %}
+      </div>
+      <footer class="app-footer" aria-label="Data sources">
+        <p>
+          {{ t.footer.weather_credit }}
+          <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.
+          {{ t.footer.map_credit }}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> {{ t.footer.contributors }}
+          <a href="{{ url_for('about_page') }}" class="inline-prefs-link">{{ t.nav.about }}</a>
+          <button type="button" class="inline-prefs-link" data-open-prefs>{{ t.nav.units_limits }}</button>
+        </p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Shared Units & custom alert limits dialog -->
+  <dialog id="prefs-dialog" class="prefs-dialog" aria-labelledby="prefs-title">
+    <form id="prefs-form" class="prefs-form">
+      <div class="prefs-head">
+        <h2 id="prefs-title" class="prefs-title">{{ t.common.units_title }}</h2>
+        <button type="button" id="prefs-close-btn" class="search-clear prefs-close" aria-label="{{ t.common.close }}">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <p class="prefs-note">{{ t.common.units_note_synced if current_user else t.common.units_note_local }}</p>
+
+      <div class="prefs-row">
+        <label class="field">
+          <span>{{ t.common.temp_unit }}</span>
+          <select id="pref-temp-unit" name="temp_unit">
+            <option value="C">Celsius (°C)</option>
+            <option value="F">Fahrenheit (°F)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>{{ t.common.wind_unit }}</span>
+          <select id="pref-wind-unit" name="wind_unit">
+            <option value="kmh">km/h</option>
+            <option value="mph">mph</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="prefs-limits">
+        <p class="mini-heading">{{ t.common.custom_limits }}</p>
+        <div class="prefs-limits-grid">
+          <label class="field">
+            <span>{{ t.common.heavy_rain_mm }}</span>
+            <input type="number" id="pref-rain-limit" step="0.5" min="1" max="500" required>
+          </label>
+          <label class="field">
+            <span id="pref-heat-label">{{ t.common.heat_c }}</span>
+            <input type="number" id="pref-heat-limit" step="0.5" min="-20" max="140" required>
+          </label>
+          <label class="field">
+            <span id="pref-wind-label">{{ t.common.strong_wind_kmh }}</span>
+            <input type="number" id="pref-wind-limit" step="1" min="5" max="250" required>
+          </label>
+        </div>
+      </div>
+
+      <p id="prefs-error" class="prefs-error" hidden></p>
+
+      <div class="prefs-actions">
+        <button type="button" id="prefs-reset-btn" class="btn btn-secondary">{{ t.common.reset_defaults }}</button>
+        <button type="submit" class="btn btn-primary">{{ t.common.save }}</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Floating Ask Nila weather assistant button & chat drawer -->
+  <button type="button" id="nila-fab" class="nila-fab" aria-expanded="false" aria-controls="nila-drawer">
+    <span data-icon="message-circle" data-icon-size="icon-sm"></span>
+    <span>{{ t.nila.button }}</span>
+  </button>
+
+  <section id="nila-drawer" class="nila-drawer" role="dialog" aria-label="{{ t.nila.title }}" hidden>
+    <header class="nila-head">
+      <div>
+        <h2 class="nila-title">{{ t.nila.title }}</h2>
+        <p class="nila-sub">{{ t.nila.subtitle }}</p>
+      </div>
+      <button type="button" id="nila-close-btn" class="icon-btn" aria-label="{{ t.nila.close }}">
+        <span data-icon="x" data-icon-size="icon-sm"></span>
+      </button>
+    </header>
+
+    <p class="nila-privacy">{{ t.nila.privacy }}</p>
+    <p id="nila-quota" class="nila-quota" hidden></p>
+
+    <div id="nila-messages" class="nila-messages" aria-live="polite">
+      <div class="nila-msg is-bot">
+        <p>{{ t.nila.greeting }}</p>
+      </div>
+    </div>
+
+    <div id="nila-voice-note" class="nila-voice-note" hidden></div>
+
+    {% if not current_user %}
+    <div id="nila-signin-gate" class="nila-signin-gate">
+      <p>{{ t.nila.sign_in_prompt }}</p>
+      <a href="{{ url_for('saved_page') }}#auth" class="btn btn-primary btn-sm">{{ t.saved.sign_in }}</a>
+    </div>
+    {% endif %}
+
+    <form id="nila-form" class="nila-form" autocomplete="off" {% if not current_user %}hidden{% endif %}>
+      <div class="nila-lang-row">
+        <button type="button" class="nila-voice-lang is-active" data-voice-lang="en-IN">en-IN</button>
+        <button type="button" class="nila-voice-lang" data-voice-lang="ta-IN">ta-IN</button>
+        <button type="button" id="nila-mic-btn" class="nila-mic-btn" aria-label="{{ t.nila.speak }}" title="{{ t.nila.speak }}">
+          <span data-icon="mic" data-icon-size="icon-sm"></span>
+          <span>{{ t.nila.speak }}</span>
+        </button>
+      </div>
+      <div class="nila-input-row">
+        <input
+          type="text"
+          id="nila-input"
+          class="nila-input"
+          maxlength="500"
+          placeholder="{{ t.nila.placeholder }}"
+          aria-label="{{ t.nila.placeholder }}"
+        >
+        <button type="submit" id="nila-send-btn" class="btn btn-primary btn-sm" aria-label="{{ t.nila.send }}">
+          <span data-icon="send" data-icon-size="icon-sm"></span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <script>
+    window.APP_LANG = {{ lang | tojson }};
+    window.I18N = {{ t | tojson }};
+    window.APP_CONFIG = {
+      defaultLocation: {{ default_location | tojson }},
+      currentUser: {{ current_user | tojson }},
+      defaultThresholds: {
+        heavy_rain_mm: 64.5,
+        heat_temp_c: 40.0,
+        strong_wind_kmh: 40.0
+      }
+    };
+  </script>
+  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/nila.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="home-header">
+  <h1 class="site-heading">{{ t.prediction.heading }}</h1>
+  <p class="page-subtitle">
+    {{ t.prediction.subtitle_prefix }} <strong id="pred-place-label">—</strong>
+    {{ t.prediction.subtitle_mid }} <span id="pred-coords" class="muted-coords"></span>
+  </p>
+
+  <div class="search-toolbar map-toolbar">
+    <form id="pred-search-form" class="search-form" autocomplete="off">
+      <div class="search-input-wrap">
+        <span class="search-icon" data-icon="search"></span>
+        <input
+          type="text"
+          id="pred-search-input"
+          class="search-input"
+          placeholder="{{ t.prediction.search_placeholder }}"
+          aria-label="{{ t.prediction.search_placeholder }}"
+        >
+        <button type="button" id="pred-search-clear" class="search-clear" aria-label="{{ t.common.clear_search }}" hidden>
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <button type="submit" class="btn btn-primary">{{ t.prediction.predict_btn }}</button>
+      <div id="pred-search-results" class="search-results" role="listbox" hidden></div>
+    </form>
+  </div>
+</header>
+
+<div id="pred-status" class="status-bar" role="status" aria-live="polite" hidden></div>
+
+<div id="pred-content" class="pred-flow" hidden>
+  <section aria-label="{{ t.prediction.comparison_heading }}">
+    <div class="section-header">
+      <h2 class="section-heading">{{ t.prediction.comparison_heading }}</h2>
+      <span id="pred-target-date" class="section-sub">—</span>
+    </div>
+
+    <div class="pred-compare-grid">
+      <div class="pred-primary-panel">
+        <p class="pred-kicker">{{ t.prediction.rf_model }}</p>
+        <div class="pred-temps">
+          <div>
+            <span class="pred-temp-label">High</span>
+            <span id="rf-max" class="pred-temp-val">—</span>
+          </div>
+          <div>
+            <span class="pred-temp-label">Low</span>
+            <span id="rf-min" class="pred-temp-val pred-temp-secondary">—</span>
+          </div>
+        </div>
+        <div class="pred-rain-row">
+          <span class="pred-rain-label">{{ t.prediction.rain_tomorrow }}</span>
+          <span id="rf-rain" class="pred-rain-val">—</span>
+        </div>
+      </div>
+
+      <div class="pred-side-panel">
+        <p class="pred-kicker">{{ t.prediction.om_forecast }}</p>
+        <div class="pred-temps">
+          <div>
+            <span class="pred-temp-label">High</span>
+            <span id="om-max" class="pred-temp-val">—</span>
+          </div>
+          <div>
+            <span class="pred-temp-label">Low</span>
+            <span id="om-min" class="pred-temp-val pred-temp-secondary">—</span>
+          </div>
+        </div>
+        <div class="pred-rain-row">
+          <span class="pred-rain-label">{{ t.prediction.rain_tomorrow }}</span>
+          <span id="om-rain" class="pred-rain-val">—</span>
+        </div>
+      </div>
+    </div>
+
+    <p id="pred-diff-line" class="pred-diff-line">—</p>
+  </section>
+
+  <!-- Recent 3-day inputs fed to the model -->
+  <section aria-label="Inputs used">
+    <div class="section-header">
+      <h2 class="section-heading">Last 3 days used as input</h2>
+      <span id="pred-elev-label" class="section-sub">Elevation —</span>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Date</th>
+            <th>High (°C)</th>
+            <th>Low (°C)</th>
+            <th>Humidity (%)</th>
+            <th>Pressure (hPa)</th>
+            <th>Wind (km/h)</th>
+            <th>Rain (mm)</th>
+          </tr>
+        </thead>
+        <tbody id="pred-inputs-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Why this prediction (overall permutation importance on test data) -->
+  <section id="why-section" aria-label="{{ t.prediction.why_heading }}">
+    <div class="section-header">
+      <div>
+        <h2 class="section-heading">{{ t.prediction.why_heading }}</h2>
+        <span id="why-split-meta" class="section-sub">{{ t.prediction.why_sub }}</span>
+      </div>
+      <div class="activity-tabs" role="tablist" aria-label="{{ t.prediction.why_heading }}">
+        <button type="button" class="activity-tab why-tab is-active" data-target="max_temp" role="tab" aria-selected="true">{{ t.prediction.why_tab_max }}</button>
+        <button type="button" class="activity-tab why-tab" data-target="min_temp" role="tab" aria-selected="false">{{ t.prediction.why_tab_min }}</button>
+        <button type="button" class="activity-tab why-tab" data-target="rain" role="tab" aria-selected="false">{{ t.prediction.why_tab_rain }}</button>
+      </div>
+    </div>
+
+    <div class="why-panel">
+      <ol id="why-list" class="why-list"></ol>
+      <p class="pred-footnote">{{ t.prediction.why_note }}</p>
+    </div>
+  </section>
+
+  <!-- Live accuracy tracker (daily scheduled snapshots locked forever) -->
+  <section id="tracker-section" aria-label="{{ t.prediction.tracker_heading }}">
+    <div class="section-header">
+      <div>
+        <h2 class="section-heading">{{ t.prediction.tracker_heading }}</h2>
+        <span class="section-sub">{{ t.prediction.tracker_sub }}</span>
+      </div>
+      <div class="tracker-controls">
+        <div class="activity-tabs" role="group" aria-label="Tracker scope">
+          <button type="button" class="activity-tab tracker-scope-btn is-active" data-scope="all" aria-pressed="true">{{ t.prediction.tracker_scope_all }}</button>
+          <button type="button" class="activity-tab tracker-scope-btn" data-scope="place" aria-pressed="false">{{ t.prediction.tracker_scope_place }}</button>
+        </div>
+        <button type="button" id="tracker-run-btn" class="btn btn-secondary btn-sm">{{ t.prediction.tracker_run_btn }}</button>
+      </div>
+    </div>
+
+    <p class="tracker-disclaimer">{{ t.prediction.tracker_disclaimer }}</p>
+    <p id="tracker-status" class="tracker-status" role="status" aria-live="polite" hidden></p>
+
+    <div class="eval-grid">
+      <div class="eval-panel">
+        <h3 class="eval-title">{{ t.prediction.tracker_7d }}</h3>
+        <div id="tracker-7d-body" class="tracker-window-body">—</div>
+      </div>
+      <div class="eval-panel">
+        <h3 class="eval-title">{{ t.prediction.tracker_30d }}</h3>
+        <div id="tracker-30d-body" class="tracker-window-body">—</div>
+      </div>
+    </div>
+
+    <div class="tracker-chart-panel">
+      <h3 class="eval-title">{{ t.prediction.tracker_chart_title }}</h3>
+      <p id="tracker-chart-empty" class="eval-meta">{{ t.prediction.tracker_chart_empty }}</p>
+      <div id="tracker-chart-wrap" class="tracker-chart-wrap" hidden>
+        <canvas id="tracker-chart"></canvas>
+      </div>
+    </div>
+
+    <div class="tracker-log-panel">
+      <h3 class="eval-title">{{ t.prediction.tracker_recent_title }}</h3>
+      <p id="tracker-log-empty" class="eval-meta" hidden>{{ t.prediction.tracker_no_logs }}</p>
+      <div id="tracker-log-wrap" class="table-scroll" hidden>
+        <table class="data-table tracker-table">
+          <thead>
+            <tr>
+              <th>{{ t.prediction.tracker_col_made }}</th>
+              <th>{{ t.prediction.tracker_col_target }}</th>
+              <th>{{ t.prediction.tracker_col_place }}</th>
+              <th>{{ t.prediction.tracker_col_rf }}</th>
+              <th>{{ t.prediction.tracker_col_om }}</th>
+              <th>{{ t.prediction.tracker_col_actual }}</th>
+              <th>{{ t.prediction.tracker_col_status }}</th>
+            </tr>
+          </thead>
+          <tbody id="tracker-log-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Honest evaluation results on held-out year and held-out cities -->
+  <section aria-label="Model test results">
+    <div class="section-header">
+      <h2 class="section-heading">Test results vs. same-as-today baseline</h2>
+      <span id="pred-train-summary" class="section-sub">—</span>
+    </div>
+
+    <div class="eval-grid">
+      <div class="eval-panel">
+        <h3 class="eval-title">Newest year — cities seen in training</h3>
+        <p id="seen-split-meta" class="eval-meta">—</p>
+        <div class="table-scroll">
+          <table class="data-table eval-table">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Random Forest</th>
+                <th>Same as today</th>
+              </tr>
+            </thead>
+            <tbody id="eval-seen-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="eval-panel">
+        <h3 class="eval-title">New locations — cities held out of training</h3>
+        <p id="new-split-meta" class="eval-meta">—</p>
+        <div class="table-scroll">
+          <table class="data-table eval-table">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Random Forest</th>
+                <th>Same as today</th>
+              </tr>
+            </thead>
+            <tbody id="eval-new-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <p id="pred-model-note" class="pred-footnote">—</p>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/prediction.js') }}"></script>
+{% endblock %}
