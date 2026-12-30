@@ -45,7 +45,222 @@ window.AppCommon = (function () {
     "chevron-up": '<polyline points="18 15 12 9 6 15"/>',
   };
 
+  let _wxUid = 0;
+  function _uid(tag) {
+    _wxUid += 1;
+    return `w3d_${tag}_${_wxUid}`;
+  }
+
+  // Sculpted 3D weather symbols (layered radial/linear SVG shading, warm gold/cream/sage — no dark blue/navy)
+  const WEATHER_3D_BUILDERS = {
+    sun() {
+      const g = _uid("sun");
+      const h = _uid("sunh");
+      const r = _uid("sunr");
+      return `
+        <defs>
+          <radialGradient id="${g}" cx="36%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#fff4c4"/>
+            <stop offset="48%" stop-color="#e8b84f"/>
+            <stop offset="100%" stop-color="#b57a1c"/>
+          </radialGradient>
+          <radialGradient id="${h}" cx="38%" cy="30%" r="55%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+            <stop offset="100%" stop-color="#fff4c4" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="${r}" cx="50%" cy="50%" r="50%">
+            <stop offset="55%" stop-color="#e3b04b" stop-opacity="0.28"/>
+            <stop offset="100%" stop-color="#e3b04b" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="16" cy="16" r="14.5" fill="url(#${r})"/>
+        <g stroke="#e8b84f" stroke-width="2.1" stroke-linecap="round">
+          <line x1="16" y1="3.2" x2="16" y2="5.8"/>
+          <line x1="16" y1="26.2" x2="16" y2="28.8"/>
+          <line x1="3.2" y1="16" x2="5.8" y2="16"/>
+          <line x1="26.2" y1="16" x2="28.8" y2="16"/>
+          <line x1="6.9" y1="6.9" x2="8.8" y2="8.8"/>
+          <line x1="23.2" y1="23.2" x2="25.1" y2="25.1"/>
+          <line x1="25.1" y1="6.9" x2="23.2" y2="8.8"/>
+          <line x1="8.8" y1="23.2" x2="6.9" y2="25.1"/>
+        </g>
+        <circle cx="16" cy="16" r="7.6" fill="url(#${g})"/>
+        <ellipse cx="14.2" cy="13.2" rx="4.2" ry="2.7" fill="url(#${h})"/>`;
+    },
+    moon() {
+      const g = _uid("mn");
+      const m = _uid("mnm");
+      const glow = _uid("mng");
+      return `
+        <defs>
+          <radialGradient id="${g}" cx="35%" cy="28%" r="78%">
+            <stop offset="0%" stop-color="#fffaf0"/>
+            <stop offset="55%" stop-color="#ebd29a"/>
+            <stop offset="100%" stop-color="#b58d3c"/>
+          </radialGradient>
+          <radialGradient id="${glow}" cx="50%" cy="50%" r="50%">
+            <stop offset="40%" stop-color="#e3b04b" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#e3b04b" stop-opacity="0"/>
+          </radialGradient>
+          <mask id="${m}">
+            <rect width="32" height="32" fill="#000"/>
+            <circle cx="15.5" cy="16" r="9.4" fill="#fff"/>
+            <circle cx="20.4" cy="12.2" r="7.4" fill="#000"/>
+          </mask>
+        </defs>
+        <circle cx="16" cy="16" r="14" fill="url(#${glow})"/>
+        <g mask="url(#${m})">
+          <circle cx="15.5" cy="16" r="9.4" fill="url(#${g})"/>
+          <circle cx="11.2" cy="19.2" r="1.4" fill="#a88032" fill-opacity="0.32"/>
+          <circle cx="14.5" cy="21.5" r="0.95" fill="#a88032" fill-opacity="0.28"/>
+        </g>
+        <path d="M23.5 5.5 L24.2 7.5 L26.2 8.2 L24.2 8.9 L23.5 10.9 L22.8 8.9 L20.8 8.2 L22.8 7.5 Z" fill="#f7e4a8"/>
+        <circle cx="26.5" cy="14" r="1.0" fill="#e3b04b" fill-opacity="0.9"/>`;
+    },
+    _cloudShapes(dark) {
+      const top = _uid("ct");
+      const back = _uid("cb");
+      const topA = dark ? "#d8dfd9" : "#ffffff";
+      const topB = dark ? "#a8b5ac" : "#eceae1";
+      const topC = dark ? "#687a70" : "#9aa89e";
+      const backA = dark ? "#7c8e83" : "#cad3cc";
+      const backB = dark ? "#4a5a51" : "#7e8f84";
+      return `
+        <defs>
+          <linearGradient id="${top}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${topA}"/>
+            <stop offset="58%" stop-color="${topB}"/>
+            <stop offset="100%" stop-color="${topC}"/>
+          </linearGradient>
+          <linearGradient id="${back}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${backA}"/>
+            <stop offset="100%" stop-color="${backB}"/>
+          </linearGradient>
+        </defs>
+        <path d="M12.5 18.8h12.2a4.1 4.1 0 0 0 .5-8.17 5.5 5.5 0 0 0-10.3-1.45 3.8 3.8 0 0 0-2.4 9.62Z" fill="url(#${back})" opacity="0.9"/>
+        <path d="M7.2 22.8h15.2a4.9 4.9 0 0 0 .6-9.76 6.8 6.8 0 0 0-12.9-1.75 4.4 4.4 0 0 0-2.9 11.51Z" fill="url(#${top})"/>
+        <ellipse cx="13.5" cy="14.2" rx="4.6" ry="2.2" fill="#ffffff" fill-opacity="${dark ? "0.32" : "0.6"}"/>`;
+    },
+    cloud() {
+      return `<g transform="translate(0, 1)">${WEATHER_3D_BUILDERS._cloudShapes(false)}</g>`;
+    },
+    "cloud-sun"() {
+      const g = _uid("cs");
+      return `
+        <defs>
+          <radialGradient id="${g}" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#fff4c4"/>
+            <stop offset="55%" stop-color="#e8b84f"/>
+            <stop offset="100%" stop-color="#b57a1c"/>
+          </radialGradient>
+        </defs>
+        <g stroke="#e8b84f" stroke-width="1.65" stroke-linecap="round">
+          <line x1="21.5" y1="3.4" x2="21.5" y2="5.1"/>
+          <line x1="27.3" y1="6.1" x2="26.1" y2="7.3"/>
+          <line x1="29.4" y1="11.8" x2="27.7" y2="11.8"/>
+          <line x1="15.8" y1="6.1" x2="17" y2="7.3"/>
+        </g>
+        <circle cx="21.5" cy="11.6" r="5.3" fill="url(#${g})"/>
+        <g transform="translate(-1.2, 2.2) scale(0.92)">${WEATHER_3D_BUILDERS._cloudShapes(false)}</g>`;
+    },
+    "cloud-moon"() {
+      const g = _uid("cm");
+      const m = _uid("cmm");
+      return `
+        <defs>
+          <radialGradient id="${g}" cx="35%" cy="30%" r="72%">
+            <stop offset="0%" stop-color="#fffaf0"/>
+            <stop offset="55%" stop-color="#ebd29a"/>
+            <stop offset="100%" stop-color="#b58d3c"/>
+          </radialGradient>
+          <mask id="${m}">
+            <rect width="32" height="32" fill="#000"/>
+            <circle cx="21.8" cy="10.2" r="5.6" fill="#fff"/>
+            <circle cx="24.6" cy="8.2" r="4.4" fill="#000"/>
+          </mask>
+        </defs>
+        <circle cx="21.8" cy="10.2" r="5.6" fill="url(#${g})" mask="url(#${m})"/>
+        <circle cx="13.5" cy="6.2" r="0.95" fill="#f7e4a8"/>
+        <g transform="translate(-1.2, 2.2) scale(0.92)">${WEATHER_3D_BUILDERS._cloudShapes(true)}</g>`;
+    },
+    fog() {
+      const f = _uid("fg");
+      return `
+        <defs>
+          <linearGradient id="${f}" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#9aa89e" stop-opacity="0.35"/>
+            <stop offset="50%" stop-color="#e9ebe6" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="#9aa89e" stop-opacity="0.35"/>
+          </linearGradient>
+        </defs>
+        <g transform="translate(0, -2.5) scale(0.96)">${WEATHER_3D_BUILDERS._cloudShapes(false)}</g>
+        <rect x="4" y="21.2" width="24" height="2.4" rx="1.2" fill="url(#${f})"/>
+        <rect x="6.5" y="25.2" width="19" height="2.2" rx="1.1" fill="url(#${f})"/>`;
+    },
+    drizzle() {
+      const d = _uid("dz");
+      return `
+        <defs>
+          <linearGradient id="${d}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f4f8f5"/>
+            <stop offset="100%" stop-color="#7c9689"/>
+          </linearGradient>
+        </defs>
+        <g transform="translate(0, -2.5) scale(0.95)">${WEATHER_3D_BUILDERS._cloudShapes(false)}</g>
+        <path d="M10.5 22.5 C10.5 22.5 8.8 25.1 8.8 26.2 A1.7 1.7 0 0 0 12.2 26.2 C12.2 25.1 10.5 22.5 10.5 22.5 Z" fill="url(#${d})"/>
+        <path d="M16.5 24 C16.5 24 14.9 26.4 14.9 27.4 A1.6 1.6 0 0 0 18.1 27.4 C18.1 26.4 16.5 24 16.5 24 Z" fill="url(#${d})"/>
+        <path d="M22.2 22.1 C22.2 22.1 20.6 24.4 20.6 25.4 A1.6 1.6 0 0 0 23.8 25.4 C23.8 24.4 22.2 22.1 22.2 22.1 Z" fill="url(#${d})"/>`;
+    },
+    rain() {
+      const d = _uid("rn");
+      return `
+        <defs>
+          <linearGradient id="${d}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f7f5ec"/>
+            <stop offset="48%" stop-color="#b9c9be"/>
+            <stop offset="100%" stop-color="#5d7669"/>
+          </linearGradient>
+        </defs>
+        <g transform="translate(0, -3) scale(0.96)">${WEATHER_3D_BUILDERS._cloudShapes(true)}</g>
+        <path d="M10.4 20.8 C10.4 20.8 8.0 24.6 8.0 26.2 A2.4 2.4 0 0 0 12.8 26.2 C12.8 24.6 10.4 20.8 10.4 20.8 Z" fill="url(#${d})"/>
+        <path d="M16.5 22.4 C16.5 22.4 14.2 26.0 14.2 27.5 A2.3 2.3 0 0 0 18.8 27.5 C18.8 26.0 16.5 22.4 16.5 22.4 Z" fill="url(#${d})"/>
+        <path d="M22.5 20.4 C22.5 20.4 20.4 23.8 20.4 25.2 A2.1 2.1 0 0 0 24.6 25.2 C24.6 23.8 22.5 20.4 22.5 20.4 Z" fill="url(#${d})"/>`;
+    },
+    snow() {
+      const s = _uid("sn");
+      return `
+        <defs>
+          <radialGradient id="${s}" cx="35%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="65%" stop-color="#dfe8e1"/>
+            <stop offset="100%" stop-color="#9cb0a3"/>
+          </radialGradient>
+        </defs>
+        <g transform="translate(0, -3) scale(0.95)">${WEATHER_3D_BUILDERS._cloudShapes(false)}</g>
+        <circle cx="10.2" cy="24.2" r="2.2" fill="url(#${s})"/>
+        <circle cx="16.2" cy="26.6" r="2.5" fill="url(#${s})"/>
+        <circle cx="22.1" cy="23.9" r="2.1" fill="url(#${s})"/>`;
+    },
+    storm() {
+      const b = _uid("st");
+      return `
+        <defs>
+          <linearGradient id="${b}" x1="0" y1="0" x2="0.4" y2="1">
+            <stop offset="0%" stop-color="#fff0a8"/>
+            <stop offset="52%" stop-color="#e3b04b"/>
+            <stop offset="100%" stop-color="#f08066"/>
+          </linearGradient>
+        </defs>
+        <g transform="translate(0, -3.2) scale(0.96)">${WEATHER_3D_BUILDERS._cloudShapes(true)}</g>
+        <polygon points="17.8,16.5 11.4,24.1 16.0,24.1 13.8,30.2 21.8,21.4 17.0,21.4" fill="url(#${b})" stroke="#14201a" stroke-width="0.6" stroke-linejoin="round"/>`;
+    },
+  };
+
   function iconSvg(name, sizeClass) {
+    if (WEATHER_3D_BUILDERS[name]) {
+      const cls = sizeClass ? `icon weather-3d-icon ${sizeClass}` : "icon weather-3d-icon";
+      return `<svg class="${cls}" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${WEATHER_3D_BUILDERS[name]()}</svg>`;
+    }
     const body = ICON_PATHS[name] || ICON_PATHS.cloud;
     const cls = sizeClass ? `icon ${sizeClass}` : "icon";
     return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;

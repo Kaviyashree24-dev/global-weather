@@ -62,10 +62,13 @@ WEATHER_CODES = {
 
 
 def describe_code(code, is_day=1):
-    """Return a plain label and matching line-icon name for a WMO code."""
+    """Return a plain label and matching icon name for a WMO code."""
     label, icon = WEATHER_CODES.get(code, ("Unknown", "cloud"))
-    if is_day == 0 and icon == "sun":
-        icon = "moon"
+    if is_day == 0:
+        if icon == "sun":
+            icon = "moon"
+        elif icon == "cloud-sun":
+            icon = "cloud-moon"
     return label, icon
 
 

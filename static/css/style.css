@@ -8428,3 +8428,41 @@ button.day-now-btn:not(:disabled) {
     gap: 16px;
   }
 }
+
+/* ---------- 3D Weather Symbols Sizing ---------- */
+.weather-3d-icon {
+  overflow: visible;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.weather-3d-icon.icon-sm {
+  width: 22px;
+  height: 22px;
+}
+
+.weather-3d-icon.icon-md {
+  width: 30px;
+  height: 30px;
+}
+
+.weather-3d-icon.icon-lg {
+  width: 50px;
+  height: 50px;
+}
+
+.nearby-chip .weather-3d-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.dark-hour-icon .weather-3d-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.dark-daily-list .daily-condition .weather-3d-icon {
+  width: 22px;
+  height: 22px;
+}
+
