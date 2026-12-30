@@ -1,5 +1,5 @@
 /* Global Intelligence and Weather Prediction
-   Neutral gray palette — single source of truth via CSS variables.
+   Neutral gray and yellow palette — single source of truth via CSS variables.
    No dark blue, green, gradients, glow, or glass surfaces. */
 
 :root {
@@ -9,7 +9,7 @@
   --text-main: #F2F2F2;
   --text-secondary: #B5B5B5;
   --border: #3D3D3D;
-  --accent: #E5E5E5;
+  --accent: #F2C94C;
   --accent-text: #1A1A1A;
   --warning: #F08066;
 
@@ -18,8 +18,8 @@
   --bg-subtle: rgba(242, 242, 242, 0.06);
   --border-strong: rgba(181, 181, 181, 0.36);
   --text-muted: var(--text-secondary);
-  --accent-hover: rgba(229, 229, 229, 0.86);
-  --accent-soft: rgba(229, 229, 229, 0.14);
+  --accent-hover: rgba(242, 201, 76, 0.86);
+  --accent-soft: rgba(242, 201, 76, 0.14);
   --accent-border: var(--accent);
   --warning-soft: rgba(240, 128, 102, 0.14);
   --warning-border: var(--warning);
@@ -7669,7 +7669,7 @@ textarea::placeholder {
   border-color: var(--text-secondary);
 }
 .rain-swatch.is-moderate {
-  background-color: rgba(229, 229, 229, 0.65);
+  background-color: rgba(242, 201, 76, 0.65);
   border-color: var(--accent);
 }
 .rain-swatch.is-heavy {
@@ -7685,7 +7685,7 @@ textarea::placeholder {
   border: 1px solid var(--border);
 }
 .rc-swatch.rc-low {
-  background-color: rgba(229, 229, 229, 0.52);
+  background-color: rgba(242, 201, 76, 0.52);
 }
 .rc-swatch.rc-high {
   background-color: var(--accent);
@@ -7782,7 +7782,7 @@ textarea::placeholder {
   color: var(--warning);
 }
 
-/* Reserve #F08066 strictly for warnings/errors; use #E5E5E5 light gray for accents, rain timeline & Ask Nila */
+/* Reserve #F08066 strictly for warnings/errors; use #F2C94C yellow for accents, rain timeline & Ask Nila */
 .home-alert-notice {
   border-color: var(--warning);
   background-color: var(--warning-soft);
@@ -7976,7 +7976,7 @@ textarea::placeholder {
 }
 
 .day-light-scrim.is-dawn {
-  background-color: rgba(229, 229, 229, 0.14);
+  background-color: rgba(242, 201, 76, 0.14);
 }
 
 .day-light-scrim.is-day {
