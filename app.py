@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import math
+import os
 import re
 import secrets
 
@@ -47,6 +48,18 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 database.init_db()
+
+
+@app.url_defaults
+def bust_static_cache(endpoint, values):
+    """Append file mtime to static URLs so updated CSS/JS load immediately."""
+    if endpoint == "static":
+        filename = values.get("filename")
+        if filename:
+            full_path = os.path.join(app.static_folder, filename)
+            if os.path.isfile(full_path):
+                values["v"] = int(os.path.getmtime(full_path))
+
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
