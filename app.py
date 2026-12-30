@@ -111,6 +111,11 @@ def home_page():
     return render_template("home.html", active_page="home")
 
 
+@app.route("/home-classic")
+def home_classic_page():
+    return render_template("home_classic.html", active_page="home")
+
+
 @app.route("/map")
 def map_page():
     return render_template("map.html", active_page="map")

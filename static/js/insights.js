@@ -19,14 +19,15 @@
   }
 
   // Flat app palette for charts (no dark blue, no gradients, no shadows)
+  const rootStyle = getComputedStyle(document.documentElement);
   const COLORS = {
-    green: "#1e4d3b",
-    terracotta: "#be5a38",
-    ink: "#222624",
-    secondary: "#4e5550",
-    muted: "#5c635e",
-    grid: "#e2ddd3",
-    surface: "#fdfcf9",
+    green: rootStyle.getPropertyValue("--accent").trim(),
+    terracotta: rootStyle.getPropertyValue("--warning").trim(),
+    ink: rootStyle.getPropertyValue("--text-main").trim(),
+    secondary: rootStyle.getPropertyValue("--text-secondary").trim(),
+    muted: rootStyle.getPropertyValue("--text-secondary").trim(),
+    grid: rootStyle.getPropertyValue("--border").trim(),
+    surface: rootStyle.getPropertyValue("--bg-surface").trim(),
   };
 
   Chart.defaults.font.family = '"IBM Plex Sans", system-ui, -apple-system, sans-serif';

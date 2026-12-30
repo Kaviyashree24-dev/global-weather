@@ -143,6 +143,9 @@
   function exitDemoMode() {
     setDemoUI(null);
     resetScenePreview();
+    if (window.location.search.includes("demo=")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     if (activePlace) {
       loadWeather(activePlace);
     } else {
@@ -268,7 +271,7 @@
     } else if (tempMin != null && tempMin <= 18) {
       tips.push({ icon: "cloud", text: tr("home.wear_jacket") });
     }
-    if (maxUv >= 6 && tips.length < 3) {
+    if (maxUv >= 6 && rainProb < 60 && tips.length < 3) {
       tips.push({ icon: "sun", text: tr("home.wear_sun") });
     }
     if (maxWind >= 25 && tips.length < 3) {
@@ -457,12 +460,14 @@
       parts.push(tr("summary.humidity_feel", { label, value: current.humidity }));
     }
 
-    const rainHour = hourly.slice(0, 12).find((h) => (h.rain_chance || 0) >= 60);
+    const next12 = hourly.slice(0, 12);
+    const rainHour = next12.find((h) => (Number(h.rain_chance) || 0) >= 60 || (Number(h.rain_mm) || 0) >= 0.3);
     if (rainHour) {
-      parts.push(tr("summary.rain_likely", { time: rainHour.label, chance: rainHour.rain_chance }));
+      parts.push(tr("summary.rain_likely", { time: rainHour.label, chance: rainHour.rain_chance != null ? rainHour.rain_chance : "—" }));
     } else {
-      const maxRain = Math.max(0, ...hourly.slice(0, 12).map((h) => h.rain_chance || 0));
-      if (maxRain >= 30) {
+      const maxRain = Math.max(0, ...next12.map((h) => Number(h.rain_chance) || 0));
+      const maxMm = Math.max(0, ...next12.map((h) => Number(h.rain_mm) || 0));
+      if (maxRain >= 30 || maxMm >= 0.1) {
         parts.push(tr("summary.rain_small", { chance: maxRain }));
       } else {
         parts.push(tr("summary.rain_none"));
@@ -516,6 +521,169 @@
     reasonEl.textContent = tr(reasonKey, vars);
   }
 
+  function formatFriendlyClock(hhmm) {
+    if (!hhmm || hhmm.length < 4) return hhmm || "";
+    const lang = (window.APP_CONFIG && window.APP_CONFIG.lang) || "en";
+    if (lang === "ta") return hhmm.slice(0, 5);
+    const hour = parseInt(hhmm.slice(0, 2), 10);
+    if (!Number.isFinite(hour)) return hhmm;
+    const suffix = hour >= 12 ? "PM" : "AM";
+    const h12 = hour % 12 === 0 ? 12 : hour % 12;
+    return `${h12} ${suffix}`;
+  }
+
+  function getRestOfTodayHours(data) {
+    const current = (data && data.current) || {};
+    const hourly = (data && data.hourly) || [];
+    if (!hourly.length) return [];
+    const todayDate = current.time ? current.time.slice(0, 10) : "";
+    let todayRows = todayDate ? hourly.filter((h) => (h.time || "").slice(0, 10) === todayDate) : [];
+    // Late at night, keep at least 6 hours visible so the timeline stays useful
+    if (todayRows.length < 6) {
+      todayRows = hourly.slice(0, Math.min(8, hourly.length));
+    }
+    return todayRows;
+  }
+
+  function renderHeroAnswer(data) {
+    const textEl = document.getElementById("hero-answer-text");
+    const iconEl = document.getElementById("hero-answer-icon");
+    if (!textEl || !iconEl) return;
+
+    const current = (data && data.current) || {};
+    const daily0 = (data && data.daily && data.daily[0]) || {};
+    const rows = getRestOfTodayHours(data);
+    const isWet = (h) => (Number(h.rain_chance) || 0) >= 60 || (Number(h.rain_mm) || 0) >= 0.3;
+    const isMaybeWet = (h) => (Number(h.rain_chance) || 0) >= 40 || (Number(h.rain_mm) || 0) >= 0.1;
+
+    let iconName = "sun";
+    let isAccent = false;
+    let message = tr("home.answer_clear");
+
+    if (rows.length && isWet(rows[0])) {
+      iconName = "umbrella";
+      isAccent = true;
+      const dryIdx = rows.findIndex((h, i) => i > 0 && !isWet(h));
+      if (dryIdx > 0 && dryIdx < rows.length) {
+        message = tr("home.answer_rain_until", { time: formatFriendlyClock(rows[dryIdx].label) });
+      } else {
+        message = tr("home.answer_rain_now");
+      }
+    } else {
+      const firstWetIdx = rows.findIndex((h, i) => i > 0 && isWet(h));
+      if (firstWetIdx > 0) {
+        iconName = "umbrella";
+        isAccent = true;
+        message = tr("home.answer_rain_after", { time: formatFriendlyClock(rows[firstWetIdx].label) });
+      } else {
+        const firstMaybe = rows.find((h) => isMaybeWet(h));
+        if (firstMaybe) {
+          iconName = "umbrella";
+          isAccent = true;
+          message = tr("home.answer_rain_maybe", { time: formatFriendlyClock(firstMaybe.label) });
+        } else {
+          const maxTemp = Math.max(
+            Number(current.temp ?? -999),
+            Number(daily0.temp_max ?? -999),
+            ...rows.map((h) => Number(h.temp ?? -999))
+          );
+          const minTemp = Math.min(
+            Number(current.temp ?? 999),
+            Number(daily0.temp_min ?? 999),
+            ...rows.map((h) => Number(h.temp ?? 999))
+          );
+          const maxUv = Math.max(Number(current.uv_index || 0), ...rows.map((h) => Number(h.uv_index || 0)));
+          const maxWind = Math.max(Number(current.wind || 0), Number(daily0.wind_max || 0));
+
+          if (maxTemp >= 36) {
+            iconName = "sun";
+            isAccent = true;
+            message = tr("home.answer_heat");
+          } else if (maxUv >= 7) {
+            iconName = "sun";
+            isAccent = true;
+            message = tr("home.answer_uv");
+          } else if (maxWind >= 35) {
+            iconName = "wind";
+            isAccent = true;
+            message = tr("home.answer_wind");
+          } else if (minTemp <= 10) {
+            iconName = "thermometer";
+            message = tr("home.answer_cold");
+          } else {
+            iconName = current.icon || "sun";
+            message = tr("home.answer_clear");
+          }
+        }
+      }
+    }
+
+    textEl.textContent = message;
+    iconEl.innerHTML = iconSvg(iconName, "icon-md");
+    iconEl.classList.toggle("is-accent", isAccent);
+  }
+
+  function renderYourDayTimeline(data) {
+    const stripEl = document.getElementById("your-day-strip");
+    const noteEl = document.getElementById("your-day-note");
+    if (!stripEl) return;
+
+    const rows = getRestOfTodayHours(data);
+    if (!rows.length) {
+      stripEl.innerHTML = "";
+      if (noteEl) noteEl.textContent = "—";
+      return;
+    }
+
+    const wetFlags = rows.map(
+      (h) => (Number(h.rain_chance) || 0) >= 40 || (Number(h.rain_mm) || 0) >= 0.2
+    );
+
+    if (noteEl) {
+      const firstWet = wetFlags.indexOf(true);
+      const lastWet = wetFlags.lastIndexOf(true);
+      if (firstWet === -1) {
+        noteEl.textContent = tr("home.your_day_dry");
+      } else {
+        const startTxt = firstWet === 0 ? tr("common.now") : rows[firstWet].label;
+        const endTxt = rows[lastWet].label;
+        const windowTxt = startTxt === endTxt ? startTxt : `${startTxt} – ${endTxt}`;
+        noteEl.textContent = tr("home.your_day_rain_span", { window: windowTxt });
+      }
+    }
+
+    stripEl.innerHTML = rows
+      .map((h, idx) => {
+        const isWet = wetFlags[idx];
+        const prevWet = idx > 0 && wetFlags[idx - 1];
+        const nextWet = idx < rows.length - 1 && wetFlags[idx + 1];
+        const leftCls = idx === 0 ? "is-edge" : isWet && prevWet ? "is-wet" : "";
+        const rightCls = idx === rows.length - 1 ? "is-edge" : isWet && nextWet ? "is-wet" : "";
+        const timeTxt = idx === 0 ? tr("common.now") : h.label;
+        const tempTxt = h.temp != null ? `${formatTempNum(h.temp, 0)}°` : "—";
+        const rainTxt = isWet
+          ? h.rain_mm != null && Number(h.rain_mm) >= 0.1
+            ? `${Number(h.rain_mm).toFixed(1)}mm`
+            : `${Number(h.rain_chance || 0)}%`
+          : "";
+
+        return `
+          <div class="yd-node ${idx === 0 ? "is-now" : ""} ${isWet ? "is-wet" : ""}">
+            <span class="yd-time">${escapeHtml(timeTxt)}</span>
+            <span class="yd-icon">${iconSvg(h.icon || "cloud", "icon-sm")}</span>
+            <span class="yd-temp">${escapeHtml(tempTxt)}</span>
+            <div class="yd-track-row" aria-hidden="true">
+              <span class="yd-half yd-left ${leftCls}"></span>
+              <span class="yd-dot"></span>
+              <span class="yd-half yd-right ${rightCls}"></span>
+            </div>
+            <span class="yd-rain">${escapeHtml(rainTxt)}</span>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
   function renderWeather(place, data) {
     const current = data.current || {};
     const hourly = data.hourly || [];
@@ -532,7 +700,8 @@
       if (alerts.length > 0) {
         const first = alerts[0];
         const extra = alerts.length > 1 ? ` (+${alerts.length - 1})` : "";
-        alertText.textContent = `${translateAlertTitle(first)}: ${formatAlertValue(first)} · ${first.date_label}${extra}. ${tr("home.app_warning_short")}`;
+        const dateTxt = first.date_label === "Today" ? tr("common.today") : first.date_label;
+        alertText.textContent = `${translateAlertTitle(first)}: ${formatAlertValue(first)} · ${dateTxt}${extra}. ${tr("home.app_warning_short")}`;
         alertNotice.hidden = false;
       } else {
         alertNotice.hidden = true;
@@ -557,8 +726,10 @@
       document.getElementById("updated-time").textContent = "";
     }
 
-    // Plain-English rule-based summary
+    // Large plain-language answer + short supporting summary + Your day continuous timeline
+    renderHeroAnswer(data);
     document.getElementById("plain-summary").textContent = renderPlainSummary(data);
+    renderYourDayTimeline(data);
 
     // Current hero & dynamic realistic weather photo
     updateHeroScene(current);
@@ -618,6 +789,7 @@
     renderNextHoursRain(data);
     renderRainClock(data);
     loadForecastTrustMeter(place);
+    setupDaySlider(data);
 
     // 7-day simple list with flat temperature range bars
     document.getElementById("daily-unit-label").textContent = tr("home.low_high", { unit: uTemp });
@@ -702,9 +874,300 @@
         tab.classList.toggle("is-active", active);
         tab.setAttribute("aria-selected", active ? "true" : "false");
       });
-      if (lastWeatherData) renderBestTime(lastWeatherData);
+      if (lastWeatherData) {
+        renderBestTime(lastWeatherData);
+        renderDaySliderMarkers(lastWeatherData);
+      }
     });
   });
+
+  // ---------- "Drag through your day" interactive timeline & outfit silhouette ----------
+
+  const daySlider = document.getElementById("day-time-slider");
+  const dayNowBtn = document.getElementById("day-now-btn");
+  const detailsToggleBtn = document.getElementById("toggle-details-btn");
+  const detailsDrawer = document.getElementById("home-details-drawer");
+
+  function getDaylightPhase(hourNum, isDayFlag) {
+    if (isDayFlag === 0 || isDayFlag === false) {
+      if (hourNum >= 5 && hourNum <= 6) return "dawn";
+      if (hourNum >= 18 && hourNum <= 19) return "dusk";
+      return "night";
+    }
+    if (hourNum >= 5 && hourNum <= 7) return "dawn";
+    if (hourNum >= 17 && hourNum <= 19) return "dusk";
+    return "day";
+  }
+
+  function resolveOutfitMode(sceneKey, tempC, uvIndex, rainChance, rainMm) {
+    if (sceneKey === "thunderstorm") return "storm";
+    if (
+      sceneKey === "rain" ||
+      sceneKey === "rain-night" ||
+      sceneKey === "heavy-rain" ||
+      sceneKey === "drizzle" ||
+      sceneKey === "drizzle-night" ||
+      Number(rainMm || 0) >= 0.3 ||
+      Number(rainChance || 0) >= 60
+    ) {
+      return "rain";
+    }
+    if (window.WeatherScenes && window.WeatherScenes.isSnowScene && window.WeatherScenes.isSnowScene(sceneKey)) {
+      return "winter";
+    }
+    if (tempC != null && Number(tempC) <= 8) return "winter";
+    if (tempC != null && Number(tempC) <= 17) return "jacket";
+    if ((tempC != null && Number(tempC) >= 30) || Number(uvIndex || 0) >= 6) return "sun";
+    return "casual";
+  }
+
+  // Flat original vector silhouette using ONLY Forest and gold CSS variables
+  function renderCharacterOutfitSvg(mode) {
+    const svg = document.getElementById("day-character-svg");
+    const labelEl = document.getElementById("day-outfit-label");
+    if (!svg) return;
+
+    const head = `<circle cx="60" cy="60" r="9.5" fill="var(--text-main)" />`;
+    const legs = `<path d="M53 108 L51 132 M67 108 L69 132" stroke="var(--text-main)" stroke-width="5" stroke-linecap="round"/>`;
+    const ground = `<ellipse cx="60" cy="134" rx="28" ry="3.5" fill="rgba(20, 32, 26, 0.55)" />`;
+
+    let body = "";
+    let extra = "";
+    let labelKey = "home.outfit_casual";
+
+    if (mode === "rain" || mode === "storm") {
+      const umbColor = mode === "storm" ? "var(--warning)" : "var(--accent)";
+      labelKey = "home.outfit_umbrella";
+      extra = `
+        <path d="M18 44 Q60 10 102 44 Z" fill="${umbColor}" stroke="var(--bg-page)" stroke-width="2" />
+        <line x1="60" y1="43" x2="60" y2="83" stroke="var(--text-main)" stroke-width="2.6" stroke-linecap="round" />
+        <path d="M60 83 Q60 89 55 89" fill="none" stroke="var(--text-main)" stroke-width="2.6" stroke-linecap="round" />
+      `;
+      body = `
+        <path d="M44 74 Q60 66 76 74 L81 112 L39 112 Z" fill="${umbColor}" stroke="var(--bg-page)" stroke-width="1.8" />
+        <path d="M46 78 L60 84" stroke="var(--bg-page)" stroke-width="3.2" stroke-linecap="round" />
+      `;
+    } else if (mode === "winter") {
+      labelKey = "home.outfit_winter";
+      extra = `
+        <path d="M50 57 Q60 44 70 57 Z" fill="var(--accent)" stroke="var(--bg-page)" stroke-width="1.4" />
+        <circle cx="60" cy="46" r="3.4" fill="var(--text-main)" />
+        <path d="M50 69 Q60 74 70 69 L68 78 Q60 82 52 78 Z" fill="var(--warning)" />
+      `;
+      body = `
+        <path d="M41 74 Q60 66 79 74 L82 114 L38 114 Z" fill="var(--bg-surface)" stroke="var(--text-main)" stroke-width="1.8" />
+        <line x1="60" y1="77" x2="60" y2="112" stroke="var(--accent)" stroke-width="2" />
+      `;
+    } else if (mode === "jacket") {
+      labelKey = "home.outfit_jacket";
+      body = `
+        <path d="M43 74 Q60 67 77 74 L78 109 L42 109 Z" fill="var(--bg-surface)" stroke="var(--accent)" stroke-width="1.8" />
+        <line x1="60" y1="74" x2="60" y2="108" stroke="var(--text-secondary)" stroke-width="1.5" />
+      `;
+    } else if (mode === "sun") {
+      labelKey = "home.outfit_sun";
+      extra = `
+        <ellipse cx="60" cy="53" rx="19" ry="3.8" fill="var(--accent)" stroke="var(--bg-page)" stroke-width="1.2" />
+        <path d="M51 53 Q60 43 69 53 Z" fill="var(--accent)" />
+      `;
+      body = `
+        <path d="M47 73 Q60 68 73 73 L74 108 L46 108 Z" fill="var(--text-main)" stroke="var(--bg-page)" stroke-width="1.5" />
+      `;
+    } else {
+      body = `
+        <path d="M46 73 Q60 68 74 73 L75 108 L45 108 Z" fill="var(--text-secondary)" stroke="var(--bg-page)" stroke-width="1.5" />
+      `;
+    }
+
+    svg.innerHTML = `${ground}${legs}${body}${head}${extra}`;
+    if (labelEl) labelEl.textContent = tr(labelKey);
+  }
+
+  function inferHourScene(row, fallbackCurrent) {
+    if (!window.WeatherScenes) return "cloudy-day";
+    if (row && row.weather_code != null) {
+      return window.WeatherScenes.resolveScene(
+        row.weather_code,
+        row.is_day != null ? row.is_day : 1,
+        row.wind,
+        row.temp
+      );
+    }
+    const c = fallbackCurrent || {};
+    return window.WeatherScenes.resolveScene(c.weather_code, c.is_day, c.wind, c.temp);
+  }
+
+  function renderDaySliderMarkers(data) {
+    const rainLayer = document.getElementById("day-rain-band-layer");
+    const bestLayer = document.getElementById("day-best-band-layer");
+    const ticksEl = document.getElementById("day-slider-ticks");
+    const bestLegend = document.getElementById("day-best-legend");
+    const hourly = (data && data.hourly) || [];
+    const maxIdx = Math.max(hourly.length - 1, 1);
+
+    if (rainLayer) {
+      const unitW = 100 / Math.max(hourly.length, 1);
+      rainLayer.innerHTML = hourly
+        .map((h, i) => {
+          const wet = (Number(h.rain_chance) || 0) >= 40 || (Number(h.rain_mm) || 0) >= 0.2;
+          if (!wet) return "";
+          const left = (i / maxIdx) * (100 - unitW);
+          return `<span class="day-rain-mark" style="left:${left.toFixed(2)}%;width:${Math.max(unitW, 4).toFixed(2)}%;"></span>`;
+        })
+        .join("");
+    }
+
+    const slot = data && data.best_times ? data.best_times[selectedActivity] : null;
+    if (bestLayer) {
+      if (slot && slot.suitable && slot.start_label && hourly.length) {
+        let startIdx = hourly.findIndex((h) => h.label === slot.start_label);
+        let endIdx = hourly.findIndex((h) => h.label === slot.end_label);
+        if (startIdx < 0) startIdx = 0;
+        if (endIdx < startIdx) endIdx = Math.min(startIdx + 2, maxIdx);
+        const leftPct = (startIdx / maxIdx) * 100;
+        const widthPct = Math.max(((endIdx - startIdx) / maxIdx) * 100, 7);
+        bestLayer.innerHTML = `<span class="day-best-mark" style="left:${Math.min(leftPct, 93).toFixed(2)}%;width:${Math.min(widthPct, 100 - Math.min(leftPct, 93)).toFixed(2)}%;"></span>`;
+      } else {
+        bestLayer.innerHTML = "";
+      }
+    }
+
+    if (bestLegend) {
+      if (slot && slot.suitable && slot.start_label && slot.end_label) {
+        bestLegend.textContent = `${tr("home.best_window")}: ${slot.start_label} – ${slot.end_label}`;
+      } else {
+        bestLegend.textContent = tr("home.best_window_none");
+      }
+    }
+
+    if (ticksEl && hourly.length) {
+      const indices = [0, 6, 12, 18, hourly.length - 1].filter((v, idx, arr) => v < hourly.length && arr.indexOf(v) === idx);
+      ticksEl.innerHTML = indices
+        .map((i) => {
+          const text = i === 0 ? tr("common.now") : hourly[i].label;
+          return `<span>${escapeHtml(text)}</span>`;
+        })
+        .join("");
+    }
+  }
+
+  function applySliderHour(hourIdx) {
+    if (!lastWeatherData) return;
+    const hourly = lastWeatherData.hourly || [];
+    const current = lastWeatherData.current || {};
+    const uTemp = tempUnitLabel();
+    const maxIdx = Math.max(hourly.length - 1, 0);
+    const idx = Math.max(0, Math.min(maxIdx, Number(hourIdx) || 0));
+    const isNow = idx === 0;
+    const row = hourly[idx] || {};
+
+    if (dayNowBtn) dayNowBtn.disabled = isNow;
+
+    const clockEl = document.getElementById("day-stage-clock");
+    const phaseEl = document.getElementById("day-stage-phase");
+    const activeLblEl = document.getElementById("day-slider-active-label");
+    const scrimEl = document.getElementById("day-light-scrim");
+    const statsEl = document.getElementById("day-hour-stats");
+    const feelsEl = document.getElementById("current-feels");
+
+    const clockLabel = isNow
+      ? tr("common.now")
+      : `${row.label}${row.day_label ? ` · ${row.day_label}` : ""}`;
+    if (clockEl) clockEl.textContent = clockLabel;
+    if (activeLblEl) activeLblEl.textContent = isNow ? tr("common.now") : row.label;
+
+    const parsedHour = parseInt(((isNow ? current.time : row.time) || "12:00").slice(-5, -3), 10);
+    const rowHour = Number.isFinite(parsedHour) ? parsedHour : 12;
+    const isDayVal = isNow ? current.is_day : row.is_day;
+    const phase = getDaylightPhase(rowHour, isDayVal);
+    if (phaseEl) phaseEl.textContent = tr(`home.daylight_${phase}`);
+    if (scrimEl) scrimEl.className = `day-light-scrim is-${phase}`;
+
+    const sceneKey =
+      previewScene && previewScene !== "live"
+        ? previewScene
+        : inferHourScene(isNow ? current : row, current);
+    currentSceneKey = sceneKey;
+    if (window.WeatherScenes && weatherHero && weatherScene) {
+      window.WeatherScenes.applyScene(weatherHero, weatherScene, lakesideScene, sceneKey);
+    }
+
+    const dispTemp = isNow ? current.temp : row.temp;
+    const dispIcon = isNow ? current.icon : row.icon;
+    const dispCond = isNow ? current.condition : row.condition;
+    const dispRainChance = isNow ? current.rain_chance : row.rain_chance;
+    const dispRainMm = isNow ? current.precipitation : row.rain_mm;
+    const dispWind = isNow ? current.wind : row.wind;
+    const dispUv = isNow ? current.uv_index : row.uv_index;
+
+    document.getElementById("current-temp").textContent = formatTempNum(dispTemp, 0);
+    document.getElementById("current-temp-unit").textContent = uTemp;
+    document.getElementById("current-icon").innerHTML = iconSvg(dispIcon || "cloud", "icon-lg");
+    document.getElementById("current-condition").textContent = trWeather(dispCond);
+
+    if (feelsEl) {
+      if (isNow && current.feels_like != null) {
+        feelsEl.textContent = `${tr("home.feels_like")} ${formatTemp(current.feels_like)}`;
+        feelsEl.hidden = false;
+      } else {
+        feelsEl.hidden = true;
+      }
+    }
+
+    if (statsEl) {
+      const bits = [];
+      if (dispRainChance != null) bits.push(`${dispRainChance}% ${tr("home.tab_rain").toLowerCase()}`);
+      if (dispRainMm != null && Number(dispRainMm) > 0) bits.push(`${Number(dispRainMm).toFixed(1)} mm`);
+      if (dispWind != null) bits.push(formatWind(dispWind, 0));
+      statsEl.textContent = bits.join("  ·  ") || "—";
+    }
+
+    const outfitMode = resolveOutfitMode(sceneKey, dispTemp, dispUv, dispRainChance, dispRainMm);
+    renderCharacterOutfitSvg(outfitMode);
+
+    if (daySlider) {
+      daySlider.setAttribute("aria-valuetext", `${clockLabel}, ${formatTempNum(dispTemp, 0)}${uTemp}, ${trWeather(dispCond)}`);
+    }
+  }
+
+  function setupDaySlider(data) {
+    if (!daySlider) return;
+    const hourly = (data && data.hourly) || [];
+    daySlider.max = String(Math.max(hourly.length - 1, 0));
+    daySlider.disabled = hourly.length === 0;
+    daySlider.value = "0";
+    renderDaySliderMarkers(data);
+    applySliderHour(0);
+  }
+
+  if (daySlider) {
+    daySlider.addEventListener("input", () => {
+      applySliderHour(Number(daySlider.value));
+    });
+  }
+
+  if (dayNowBtn && daySlider) {
+    dayNowBtn.addEventListener("click", () => {
+      daySlider.value = "0";
+      applySliderHour(0);
+      daySlider.focus();
+    });
+  }
+
+  if (detailsToggleBtn && detailsDrawer) {
+    detailsToggleBtn.addEventListener("click", () => {
+      const willOpen = detailsDrawer.hidden;
+      detailsDrawer.hidden = !willOpen;
+      detailsToggleBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      const lbl = document.getElementById("toggle-details-label");
+      const ico = document.getElementById("toggle-details-icon");
+      if (lbl) lbl.textContent = willOpen ? tr("home.hide_details") : tr("home.see_details");
+      if (ico) ico.innerHTML = iconSvg(willOpen ? "chevron-up" : "chevron-down", "icon-sm");
+      if (willOpen && homeHourlyChart && typeof homeHourlyChart.resize === "function") {
+        setTimeout(() => homeHourlyChart.resize(), 40);
+      }
+    });
+  }
 
   function selectPlace(place) {
     clearTimeout(debounceTimer);
@@ -1121,13 +1584,13 @@
           {
             label: meta.label,
             data: series,
-            borderColor: "#e07a32",
-            backgroundColor: "#e07a32",
+            borderColor: cssVar("--accent"),
+            backgroundColor: cssVar("--accent"),
             borderWidth: 2.2,
             pointRadius: 3,
             pointHoverRadius: 5,
-            pointBackgroundColor: "#e07a32",
-            pointBorderColor: "#1b1d1c",
+            pointBackgroundColor: cssVar("--accent"),
+            pointBorderColor: cssVar("--bg-surface"),
             pointBorderWidth: 1.5,
             tension: 0.35,
             fill: false,
@@ -1142,25 +1605,25 @@
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: "#141514",
-            borderColor: "#333734",
+            backgroundColor: cssVar("--bg-page"),
+            borderColor: cssVar("--border"),
             borderWidth: 1,
-            titleColor: "#f4f2ee",
-            bodyColor: "#e07a32",
+            titleColor: cssVar("--text-main"),
+            bodyColor: cssVar("--accent"),
             displayColors: false,
           },
         },
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: "#a8aca9", font: { size: 11 }, maxTicksLimit: 6 },
-            border: { color: "#2d312f" },
+            ticks: { color: cssVar("--text-secondary"), font: { size: 11 }, maxTicksLimit: 6 },
+            border: { color: cssVar("--border") },
           },
           y: {
             suggestedMin: activeHourlyTab === "rain" || activeHourlyTab === "uv" ? 0 : Math.floor(minV - pad),
             suggestedMax: activeHourlyTab === "rain" ? 100 : Math.ceil(maxV + pad),
-            grid: { color: "#2a2d2b" },
-            ticks: { color: "#a8aca9", font: { size: 11 }, maxTicksLimit: 4 },
+            grid: { color: cssVar("--border") },
+            ticks: { color: cssVar("--text-secondary"), font: { size: 11 }, maxTicksLimit: 4 },
             border: { display: false },
           },
         },
@@ -1214,13 +1677,19 @@
       .join("");
   }
 
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
   function rainChanceColor(chance) {
     const c = Number(chance) || 0;
-    if (c >= 80) return "#e8893f";
-    if (c >= 60) return "#c96925";
-    if (c >= 35) return "#8e5028";
-    if (c >= 15) return "#5a422f";
-    return "#2a2d2b";
+    const accent = cssVar("--accent");
+    const warning = cssVar("--warning");
+    if (c >= 80) return warning;
+    if (c >= 60) return accent;
+    if (c >= 35) return "rgba(227, 176, 75, 0.58)";
+    if (c >= 15) return "rgba(185, 196, 187, 0.34)";
+    return cssVar("--bg-page");
   }
 
   function polarPoint(cx, cy, r, deg) {

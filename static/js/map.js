@@ -102,22 +102,29 @@
   let rainAbortCtrl = null;
   let rainCooldownUntil = 0;
 
-  // Flat discrete warm amber -> orange -> rust ramp (zero blue/navy, zero gradients)
+  function mapCssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  // Flat discrete ramp using only Forest & gold / warning variables (no blue, no old orange)
   function rainCellStyle(mm) {
     const val = Number(mm || 0);
+    const secondary = mapCssVar("--text-secondary");
+    const accent = mapCssVar("--accent");
+    const warning = mapCssVar("--warning");
     if (val < 0.1) {
-      return { fillColor: "#e6c88a", fillOpacity: 0, opacity: 0, weight: 0 };
+      return { fillColor: secondary, fillOpacity: 0, opacity: 0, weight: 0 };
     }
     if (val < 1.0) {
-      return { fillColor: "#e6c88a", fillOpacity: 0.30, color: "#e6c88a", opacity: 0.25, weight: 1 };
+      return { fillColor: secondary, fillOpacity: 0.28, color: secondary, opacity: 0.24, weight: 1 };
     }
     if (val < 4.0) {
-      return { fillColor: "#e09348", fillOpacity: 0.44, color: "#e09348", opacity: 0.32, weight: 1 };
+      return { fillColor: accent, fillOpacity: 0.34, color: accent, opacity: 0.28, weight: 1 };
     }
     if (val < 10.0) {
-      return { fillColor: "#d65a2a", fillOpacity: 0.58, color: "#d65a2a", opacity: 0.40, weight: 1 };
+      return { fillColor: accent, fillOpacity: 0.56, color: accent, opacity: 0.42, weight: 1 };
     }
-    return { fillColor: "#8c2818", fillOpacity: 0.72, color: "#8c2818", opacity: 0.50, weight: 1 };
+    return { fillColor: warning, fillOpacity: 0.68, color: warning, opacity: 0.52, weight: 1 };
   }
 
   function pickClientSnapStep(spanDeg) {

@@ -24,6 +24,7 @@
         uv_index: Math.max(0, Math.round(Math.sin(Math.max(0, Math.min(Math.PI, ((dt.getHours() - 6) / 12) * Math.PI))) * 70) / 10),
         pressure: 1006 + (i % 3) - 1,
         weather_code: code,
+        is_day: dt.getHours() >= 6 && dt.getHours() < 18 ? 1 : 0,
         icon,
         condition: cond,
       });

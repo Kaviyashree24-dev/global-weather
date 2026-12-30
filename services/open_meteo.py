@@ -275,6 +275,8 @@ def _slice_next_hours(hourly, current_time_str, count=48):
                 "humidity_label": _humidity_label(humidity),
                 "uv_index": _round_or_none(hourly.get("uv_index", [None])[idx], 1),
                 "pressure": _round_or_none(hourly.get("pressure_msl", [None])[idx], 0),
+                "weather_code": code,
+                "is_day": is_day,
                 "condition": label,
                 "icon": icon,
             }

@@ -157,6 +157,13 @@
     const omData = series.map((item) => item.om_max_err);
 
     if (trackerChart) trackerChart.destroy();
+    const cs = getComputedStyle(document.documentElement);
+    const accent = cs.getPropertyValue("--accent").trim();
+    const warning = cs.getPropertyValue("--warning").trim();
+    const textMain = cs.getPropertyValue("--text-main").trim();
+    const textSub = cs.getPropertyValue("--text-secondary").trim();
+    const border = cs.getPropertyValue("--border").trim();
+
     trackerChart = new window.Chart(canvas.getContext("2d"), {
       type: "line",
       data: {
@@ -165,8 +172,8 @@
           {
             label: tr("prediction.tracker_col_rf"),
             data: rfData,
-            borderColor: "#1e4d3b",
-            backgroundColor: "#1e4d3b",
+            borderColor: accent,
+            backgroundColor: accent,
             borderWidth: 2,
             tension: 0.25,
             pointRadius: 3,
@@ -175,8 +182,8 @@
           {
             label: tr("prediction.tracker_col_om"),
             data: omData,
-            borderColor: "#be5a38",
-            backgroundColor: "#be5a38",
+            borderColor: warning,
+            backgroundColor: warning,
             borderWidth: 2,
             borderDash: [5, 4],
             tension: 0.25,
@@ -191,19 +198,19 @@
         interaction: { mode: "index", intersect: false },
         plugins: {
           legend: {
-            labels: { color: "#222624", boxWidth: 14, font: { size: 12 } },
+            labels: { color: textMain, boxWidth: 14, font: { size: 12 } },
           },
         },
         scales: {
           x: {
-            ticks: { color: "#5c635e", maxRotation: 0, autoSkip: true },
+            ticks: { color: textSub, maxRotation: 0, autoSkip: true },
             grid: { display: false },
           },
           y: {
             beginAtZero: true,
-            title: { display: true, text: "°C", color: "#5c635e" },
-            ticks: { color: "#5c635e" },
-            grid: { color: "#e5e1d8" },
+            title: { display: true, text: "°C", color: textSub },
+            ticks: { color: textSub },
+            grid: { color: border },
           },
         },
       },
