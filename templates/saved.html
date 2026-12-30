@@ -8,132 +8,64 @@
 
 <div id="saved-status" class="status-bar" role="status" aria-live="polite" hidden></div>
 
-<section id="auth-view" class="auth-grid" {% if current_user %}hidden{% endif %} aria-label="{{ t.saved.sign_in }}">
-  <form id="login-form" class="auth-panel" autocomplete="on">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <h2 class="auth-title">{{ t.saved.sign_in }}</h2>
-    <p class="auth-note">{{ t.saved.sign_in_note }}</p>
+<section class="saved-flow" aria-label="{{ t.saved.heading }}">
+  <p class="browser-storage-note">{{ t.saved.browser_note }}</p>
 
-    <label class="field">
-      <span>{{ t.saved.username_or_email }}</span>
-      <input type="text" name="identifier" required autocomplete="username" placeholder="you@example.com">
-    </label>
-
-    <label class="field">
-      <span>{{ t.saved.password }}</span>
-      <input type="password" name="password" required autocomplete="current-password">
-    </label>
-
-    <button type="submit" class="btn btn-primary auth-submit">{{ t.saved.sign_in }}</button>
-  </form>
-
-  <form id="register-form" class="auth-panel" autocomplete="on">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <h2 class="auth-title">{{ t.saved.create_account }}</h2>
-    <p class="auth-note">{{ t.saved.create_note }}</p>
-
-    <label class="field">
-      <span>{{ t.saved.username }}</span>
-      <input type="text" name="username" required minlength="3" maxlength="40" autocomplete="username" placeholder="alex">
-    </label>
-
-    <label class="field">
-      <span>{{ t.saved.email }}</span>
-      <input type="email" name="email" required autocomplete="email" placeholder="you@example.com">
-    </label>
-
-    <label class="field">
-      <span>{{ t.saved.password }}</span>
-      <input type="password" name="password" required minlength="8" autocomplete="new-password">
-    </label>
-
-    <button type="submit" class="btn btn-secondary auth-submit">{{ t.saved.create_account }}</button>
-  </form>
-</section>
-
-<section id="account-view" class="saved-flow" {% if not current_user %}hidden{% endif %}>
-  <div class="account-summary-card" aria-label="{{ t.saved.my_account }}">
-    <div class="account-bar">
-      <div>
-        <h2 class="account-card-title">{{ t.saved.my_account }}</h2>
-        <p class="account-heading">{{ t.nav.signed_in_as }}: <strong id="account-username">{{ current_user.username if current_user else '' }}</strong></p>
-        <p id="account-email" class="account-email">{{ current_user.email if current_user else '' }}</p>
-      </div>
-      <div class="account-actions">
-        <button type="button" id="logout-btn" class="btn btn-secondary">{{ t.saved.log_out }}</button>
-        <button type="button" id="open-delete-account-btn" class="btn btn-danger-outline">{{ t.saved.delete_account }}</button>
-      </div>
+  <form id="saved-search-form" class="search-form" autocomplete="off">
+    <div class="search-input-wrap">
+      <span class="search-icon" data-icon="search"></span>
+      <input
+        type="text"
+        id="saved-search-input"
+        class="search-input"
+        placeholder="{{ t.saved.add_placeholder }}"
+        aria-label="{{ t.saved.add_placeholder }}"
+      >
+      <button type="button" id="saved-search-clear" class="search-clear" aria-label="{{ t.common.clear_search }}" hidden>
+        <span data-icon="x"></span>
+      </button>
     </div>
+    <button type="submit" class="btn btn-primary">{{ t.saved.save_place }}</button>
+    <div id="saved-search-results" class="search-results" role="listbox" hidden></div>
+  </form>
 
-    <dl class="account-stats">
-      <div>
-        <dt>{{ t.saved.member_since }}</dt>
-        <dd id="account-created">—</dd>
-      </div>
-      <div>
-        <dt>{{ t.saved.saved_count }}</dt>
-        <dd id="account-fav-stat">—</dd>
-      </div>
-      <div>
-        <dt>{{ t.saved.history_count }}</dt>
-        <dd id="account-hist-stat">—</dd>
-      </div>
-    </dl>
-
-    <form id="delete-account-form" class="delete-account-panel" hidden>
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <p class="delete-account-title">{{ t.saved.delete_title }}</p>
-      <p class="delete-account-note">{{ t.saved.delete_warning }}</p>
-      <label class="field">
-        <span>{{ t.saved.confirm_password }}</span>
-        <input type="password" id="delete-account-password" name="password" required autocomplete="current-password">
-      </label>
-      <div class="delete-account-actions">
-        <button type="submit" id="confirm-delete-account-btn" class="btn btn-danger">{{ t.saved.confirm_delete }}</button>
-        <button type="button" id="cancel-delete-account-btn" class="btn btn-secondary">{{ t.saved.cancel }}</button>
-      </div>
-    </form>
-  </div>
-
-  <div class="saved-add-wrap">
-    <form id="fav-search-form" class="search-form" autocomplete="off">
-      <div class="search-input-wrap">
-        <span class="search-icon" data-icon="search"></span>
-        <input
-          type="text"
-          id="fav-search-input"
-          class="search-input"
-          placeholder="{{ t.saved.add_placeholder }}"
-          aria-label="{{ t.saved.add_placeholder }}"
-        >
-        <button type="button" id="fav-search-clear" class="search-clear" aria-label="{{ t.common.clear_search }}" hidden>
-          <span data-icon="x"></span>
-        </button>
-      </div>
-      <button type="submit" class="btn btn-primary">{{ t.saved.add_place }}</button>
-      <div id="fav-search-results" class="search-results" role="listbox" hidden></div>
-    </form>
-  </div>
-
-  <div class="saved-layout">
-    <section aria-label="{{ t.saved.favourites }}">
+  <div class="saved-columns">
+    <div class="saved-block">
       <div class="section-header">
         <h2 class="section-heading">{{ t.saved.favourites }}</h2>
-        <span id="fav-count" class="section-sub">—</span>
+        <div class="saved-header-actions">
+          <span id="fav-count" class="section-sub">0</span>
+          <button type="button" id="clear-saved-btn" class="text-action-btn" hidden>{{ t.saved.clear_saved }}</button>
+        </div>
       </div>
-      <p id="fav-empty" class="plain-empty" hidden>{{ t.saved.favourites_empty }}</p>
-      <ul id="fav-list" class="fav-list"></ul>
-    </section>
 
-    <aside aria-label="{{ t.saved.search_history }}">
+      <p id="fav-empty" class="empty-note">{{ t.saved.no_saved }}</p>
+      <ul id="fav-list" class="fav-list" hidden></ul>
+    </div>
+
+    <aside class="history-block" aria-label="{{ t.saved.history }}">
       <div class="section-header">
-        <h3 class="section-heading">{{ t.saved.search_history }}</h3>
-        <button type="button" id="clear-history-btn" class="text-action-btn">{{ t.saved.clear_history }}</button>
+        <h2 class="section-heading">{{ t.saved.history }}</h2>
+        <button type="button" id="clear-history-btn" class="text-action-btn" hidden>{{ t.saved.clear_history }}</button>
       </div>
-      <p id="history-empty" class="plain-empty" hidden>{{ t.saved.history_empty }}</p>
-      <ul id="history-list" class="history-list"></ul>
+
+      <p id="history-empty" class="empty-note">{{ t.saved.no_history }}</p>
+      <ul id="history-list" class="history-list" hidden></ul>
     </aside>
   </div>
+
+  <section class="browser-data-panel" aria-label="{{ t.saved.browser_data_heading }}">
+    <div class="browser-data-head">
+      <div>
+        <h2 class="section-heading">{{ t.saved.browser_data_heading }}</h2>
+        <p class="section-sub">{{ t.saved.browser_data_desc }}</p>
+      </div>
+      <div class="browser-data-actions">
+        <button type="button" id="reset-prefs-btn" class="btn btn-secondary btn-sm">{{ t.saved.reset_lang_units }}</button>
+        <button type="button" id="clear-all-data-btn" class="btn btn-danger-outline btn-sm">{{ t.saved.clear_all }}</button>
+      </div>
+    </div>
+  </section>
 </section>
 {% endblock %}
 

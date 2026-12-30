@@ -252,7 +252,7 @@ window.AppCommon = (function () {
           </linearGradient>
         </defs>
         <g transform="translate(0, -3.2) scale(0.96)">${WEATHER_3D_BUILDERS._cloudShapes(true)}</g>
-        <polygon points="17.8,16.5 11.4,24.1 16.0,24.1 13.8,30.2 21.8,21.4 17.0,21.4" fill="url(#${b})" stroke="#14201a" stroke-width="0.6" stroke-linejoin="round"/>`;
+        <polygon points="17.8,16.5 11.4,24.1 16.0,24.1 13.8,30.2 21.8,21.4 17.0,21.4" fill="url(#${b})" stroke="#1a1a1a" stroke-width="0.6" stroke-linejoin="round"/>`;
     },
   };
 
@@ -375,19 +375,105 @@ window.AppCommon = (function () {
     return fetch(url, opts);
   }
 
+  const SAVED_PLACES_KEY = "giwp_saved_places";
+  const SEARCH_HISTORY_KEY = "giwp_search_history";
+  const LANG_STORAGE_KEY = "giwp_lang";
+  const MAX_SAVED_PLACES = 20;
+  const MAX_HISTORY_ITEMS = 30;
+
+  function _readJsonList(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  }
+
+  function _writeJson(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_err) {
+      // Ignore storage errors (private mode / quota)
+    }
+  }
+
+  function _placeKey(lat, lon) {
+    return `${Number(lat).toFixed(4)},${Number(lon).toFixed(4)}`;
+  }
+
+  function getSavedPlaces() {
+    return _readJsonList(SAVED_PLACES_KEY).filter(
+      (p) => p && p.name && typeof p.latitude === "number" && typeof p.longitude === "number"
+    );
+  }
+
+  function addSavedPlace(place) {
+    if (!place || typeof place.latitude !== "number" || typeof place.longitude !== "number") {
+      return { saved: null, created: false };
+    }
+    const clean = {
+      name: String(place.name || "Selected location").trim().slice(0, 80),
+      region: String(place.region || "").trim().slice(0, 80),
+      country: String(place.country || "").trim().slice(0, 80),
+      latitude: Number(Number(place.latitude).toFixed(4)),
+      longitude: Number(Number(place.longitude).toFixed(4)),
+      created_at: new Date().toISOString(),
+    };
+    const key = _placeKey(clean.latitude, clean.longitude);
+    const list = getSavedPlaces();
+    const existing = list.find((item) => _placeKey(item.latitude, item.longitude) === key);
+    if (existing) {
+      return { saved: existing, created: false };
+    }
+    const next = [clean, ...list].slice(0, MAX_SAVED_PLACES);
+    _writeJson(SAVED_PLACES_KEY, next);
+    return { saved: clean, created: true };
+  }
+
+  function removeSavedPlace(latitude, longitude) {
+    const key = _placeKey(latitude, longitude);
+    const next = getSavedPlaces().filter((item) => _placeKey(item.latitude, item.longitude) !== key);
+    _writeJson(SAVED_PLACES_KEY, next);
+    return next;
+  }
+
+  function clearSavedPlaces() {
+    try {
+      localStorage.removeItem(SAVED_PLACES_KEY);
+    } catch (_err) {
+      // Ignore storage errors
+    }
+  }
+
+  function getSearchHistory() {
+    return _readJsonList(SEARCH_HISTORY_KEY).filter(
+      (p) => p && p.name && typeof p.latitude === "number" && typeof p.longitude === "number"
+    );
+  }
+
   function recordSearchHistory(place) {
-    if (!window.APP_CONFIG || !window.APP_CONFIG.currentUser) return;
     if (!place || typeof place.latitude !== "number" || typeof place.longitude !== "number") return;
-    apiFetch("/api/history", {
-      method: "POST",
-      body: {
-        name: place.name || "Selected location",
-        region: place.region || "",
-        country: place.country || "",
-        latitude: place.latitude,
-        longitude: place.longitude,
-      },
-    }).catch(() => {});
+    const clean = {
+      name: String(place.name || "Selected location").trim().slice(0, 80),
+      region: String(place.region || "").trim().slice(0, 80),
+      country: String(place.country || "").trim().slice(0, 80),
+      latitude: Number(Number(place.latitude).toFixed(4)),
+      longitude: Number(Number(place.longitude).toFixed(4)),
+      searched_at: new Date().toISOString(),
+    };
+    const key = _placeKey(clean.latitude, clean.longitude);
+    const list = getSearchHistory().filter((item) => _placeKey(item.latitude, item.longitude) !== key);
+    _writeJson(SEARCH_HISTORY_KEY, [clean, ...list].slice(0, MAX_HISTORY_ITEMS));
+  }
+
+  function clearSearchHistory() {
+    try {
+      localStorage.removeItem(SEARCH_HISTORY_KEY);
+    } catch (_err) {
+      // Ignore storage errors
+    }
   }
 
   document.addEventListener("keydown", (event) => {
@@ -589,41 +675,34 @@ window.AppCommon = (function () {
         strong_wind_kmh: Number(windKmh.toFixed(1)),
       };
 
-      if (window.APP_CONFIG && window.APP_CONFIG.currentUser) {
-        try {
-          const resp = await apiFetch("/api/preferences", { method: "POST", body: prefs });
-          const data = await resp.json().catch(() => ({}));
-          if (!resp.ok) {
-            errEl.textContent = data.error || "Could not save preferences.";
-            errEl.hidden = false;
-            return;
-          }
-          if (data.preferences) Object.assign(prefs, data.preferences);
-        } catch (_err) {
-          // Keep saving locally if offline
-        }
-      }
-
       savePreferencesLocal(prefs);
       dialog.close();
       window.dispatchEvent(new CustomEvent("giwp:prefs-changed", { detail: prefs }));
     });
+  }
 
-    // Pull synced account prefs silently when signed in
-    if (window.APP_CONFIG && window.APP_CONFIG.currentUser) {
-      apiFetch("/api/preferences")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data && data.synced && data.preferences) {
-            const current = JSON.stringify(getPreferences());
-            savePreferencesLocal(data.preferences);
-            if (current !== JSON.stringify(data.preferences)) {
-              window.dispatchEvent(new CustomEvent("giwp:prefs-changed", { detail: data.preferences }));
-            }
-          }
-        })
-        .catch(() => {});
+  function resetPreferences() {
+    try {
+      localStorage.removeItem(PREFS_KEY);
+    } catch (_err) {
+      // Ignore storage errors
     }
+    const defaults = defaultPrefs();
+    window.dispatchEvent(new CustomEvent("giwp:prefs-changed", { detail: defaults }));
+    return defaults;
+  }
+
+  function clearAllBrowserData() {
+    clearSavedPlaces();
+    clearSearchHistory();
+    try {
+      localStorage.removeItem(PREFS_KEY);
+      localStorage.removeItem(LANG_STORAGE_KEY);
+      localStorage.removeItem("giwp_active_location");
+    } catch (_err) {
+      // Ignore storage errors
+    }
+    document.cookie = "giwp_lang=en; path=/; max-age=0; SameSite=Lax";
   }
 
   function tr(path, vars) {
@@ -663,7 +742,7 @@ window.AppCommon = (function () {
         // Persist in cookie + localStorage so SSR and client match immediately
         document.cookie = `giwp_lang=${chosen}; path=/; max-age=31536000; SameSite=Lax`;
         try {
-          localStorage.setItem("giwp_lang", chosen);
+          localStorage.setItem(LANG_STORAGE_KEY, chosen);
         } catch (_err) {
           // Ignore storage errors
         }
@@ -703,26 +782,6 @@ window.AppCommon = (function () {
     });
   }
 
-  function updateUtilityAccountLink(user) {
-    const link = document.getElementById("utility-account-link");
-    const label = document.getElementById("utility-account-label");
-    if (!link || !label) return;
-    if (user && user.username) {
-      link.href = "/saved#account";
-      link.classList.add("is-signed-in");
-      link.setAttribute("aria-label", user.username);
-      link.setAttribute("title", user.username);
-      label.textContent = user.username;
-    } else {
-      const signInText = tr("saved.sign_in");
-      link.href = "/saved#auth";
-      link.classList.remove("is-signed-in");
-      link.setAttribute("aria-label", signInText);
-      link.setAttribute("title", signInText);
-      label.textContent = signInText;
-    }
-  }
-
   document.addEventListener("DOMContentLoaded", () => {
     hydrateIcons();
     setupPreferencesDialog();
@@ -741,8 +800,16 @@ window.AppCommon = (function () {
     getCsrfToken,
     setCsrfToken,
     apiFetch,
+    getSavedPlaces,
+    addSavedPlace,
+    removeSavedPlace,
+    clearSavedPlaces,
+    getSearchHistory,
     recordSearchHistory,
+    clearSearchHistory,
     getPreferences,
+    resetPreferences,
+    clearAllBrowserData,
     convertTemp,
     convertWind,
     tempUnitLabel,
@@ -757,6 +824,5 @@ window.AppCommon = (function () {
     trWeather,
     trAqi,
     trHumidity,
-    updateUtilityAccountLink,
   };
 })();

@@ -97,17 +97,10 @@ TRACKER_MIN_RESULTS = 7
 TRACKER_RUN_HOURS_UTC = "6,18"
 TRACKER_RUN_MINUTE_UTC = 15
 
-# Community rain reports on World Map (deleted after 1 hour; never used for model or alerts)
-RAIN_REPORT_TTL_MINUTES = 60
-RAIN_REPORT_COOLDOWN_MINUTES = 15
-
-# Sign-in brute-force protection (failed attempts tracked in SQLite)
-LOGIN_MAX_ATTEMPTS = 5
-LOGIN_IP_MAX_ATTEMPTS = 10
-LOGIN_LOCKOUT_MINUTES = 15
-
-# Nila weather assistant (Gemini free tier; per signed-in user UTC day cap)
-NILA_DAILY_LIMIT = 20
+# Nila weather assistant (Gemini free tier; no sign-in required)
+# Enforces both a per-visitor UTC day cap and an overall app UTC day cap.
+NILA_VISITOR_DAILY_LIMIT = int(os.environ.get("NILA_VISITOR_DAILY_LIMIT", "10"))
+NILA_GLOBAL_DAILY_LIMIT = int(os.environ.get("NILA_GLOBAL_DAILY_LIMIT", "150"))
 
 # Map forecast rain grid (batched single Open-Meteo call, heavily cached for free-tier limits)
 RAIN_GRID_ROWS = 4

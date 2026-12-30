@@ -1,5 +1,5 @@
-/* Ask Nila weather assistant: Gemini API via Flask, sign-in + 20/day limit,
-   typed or voice input (ta-IN / en-IN), and optional speech output. */
+/* Ask Nila weather assistant: Gemini API via Flask, works without sign-in
+   with per-visitor and overall daily limits, typed or voice input (ta-IN / en-IN). */
 
 (function () {
   const { escapeHtml, iconSvg, getActiveLocation, tr, apiFetch } = window.AppCommon;
@@ -50,14 +50,11 @@
   }
 
   async function refreshStatus() {
-    if (!window.APP_CONFIG || !window.APP_CONFIG.currentUser) return;
     try {
       const resp = await fetch("/api/nila/status");
       if (!resp.ok) return;
       const data = await resp.json();
-      if (data.signed_in) {
-        updateQuotaLabel(data.remaining, data.limit);
-      }
+      updateQuotaLabel(data.remaining, data.limit);
     } catch (_err) {
       // Quiet fallback
     }

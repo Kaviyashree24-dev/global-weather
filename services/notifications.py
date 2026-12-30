@@ -183,11 +183,6 @@ def start_scheduler():
         return _SCHEDULER
 
     from services.tracker import run_accuracy_tracker_job
-    from datetime import datetime, timedelta, timezone
-
-    def _prune_rain_reports():
-        cutoff = (datetime.now(timezone.utc) - timedelta(minutes=config.RAIN_REPORT_TTL_MINUTES)).isoformat(timespec="seconds")
-        database.delete_expired_rain_reports(cutoff)
 
     scheduler = BackgroundScheduler(daemon=True)
     scheduler.add_job(
@@ -206,13 +201,6 @@ def start_scheduler():
         id="giwp_daily_accuracy_tracker",
         replace_existing=True,
         misfire_grace_time=3600,
-    )
-    scheduler.add_job(
-        _prune_rain_reports,
-        trigger="interval",
-        minutes=15,
-        id="giwp_prune_rain_reports",
-        replace_existing=True,
     )
     scheduler.start()
     _SCHEDULER = scheduler

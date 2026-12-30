@@ -929,7 +929,7 @@
 
     const head = `<circle cx="60" cy="60" r="9.5" fill="var(--text-main)" />`;
     const legs = `<path d="M53 108 L51 132 M67 108 L69 132" stroke="var(--text-main)" stroke-width="5" stroke-linecap="round"/>`;
-    const ground = `<ellipse cx="60" cy="134" rx="28" ry="3.5" fill="rgba(20, 32, 26, 0.55)" />`;
+    const ground = `<ellipse cx="60" cy="134" rx="28" ry="3.5" fill="rgba(26, 26, 26, 0.55)" />`;
 
     let body = "";
     let extra = "";
@@ -1183,35 +1183,19 @@
   const saveBtn = document.getElementById("home-save-btn");
   const saveLabel = document.getElementById("home-save-label");
   if (saveBtn) {
-    saveBtn.addEventListener("click", async () => {
+    saveBtn.addEventListener("click", () => {
       if (activeDemoMode) return;
       const place = activePlace || getActiveLocation();
-      if (!window.APP_CONFIG || !window.APP_CONFIG.currentUser) {
-        window.location.href = "/saved";
-        return;
-      }
-      saveBtn.disabled = true;
-      try {
-        const resp = await apiFetch("/api/favourites", {
-          method: "POST",
-          body: {
-            name: place.name,
-            region: place.region || "",
-            country: place.country || "",
-            latitude: place.latitude,
-            longitude: place.longitude,
-          },
-        });
-        if (resp.ok && saveLabel) {
-          saveLabel.textContent = tr("home.saved");
-        } else {
-          const data = await resp.json().catch(() => ({}));
-          setStatus(statusBar, "error", data.error || tr("common.network_error_weather"));
-        }
-      } catch (_err) {
-        setStatus(statusBar, "error", tr("common.network_error_weather"));
-      } finally {
-        saveBtn.disabled = false;
+      const { addSavedPlace } = window.AppCommon;
+      const res = addSavedPlace({
+        name: place.name,
+        region: place.region || "",
+        country: place.country || "",
+        latitude: Number(place.latitude),
+        longitude: Number(place.longitude),
+      });
+      if (saveLabel) {
+        saveLabel.textContent = res.created ? tr("home.saved") : tr("saved.already_saved");
       }
     });
   }
@@ -1687,8 +1671,8 @@
     const warning = cssVar("--warning");
     if (c >= 80) return warning;
     if (c >= 60) return accent;
-    if (c >= 35) return "rgba(227, 176, 75, 0.58)";
-    if (c >= 15) return "rgba(185, 196, 187, 0.34)";
+    if (c >= 35) return "rgba(229, 229, 229, 0.58)";
+    if (c >= 15) return "rgba(181, 181, 181, 0.34)";
     return cssVar("--bg-page");
   }
 

@@ -1,4 +1,5 @@
-/* Saved Places page: register, login, logout, favourites with weather/alerts, and clearable search history. */
+/* Saved Places page: stores places, search history, language, and units in browser localStorage.
+   Fetches live weather and app warnings via stateless /api/saved-weather. No account needed. */
 
 (function () {
   const {
@@ -6,149 +7,106 @@
     escapeHtml,
     formatCoords,
     setStatus,
-    setCsrfToken,
     apiFetch,
+    getSavedPlaces,
+    addSavedPlace,
+    removeSavedPlace,
+    clearSavedPlaces,
+    getSearchHistory,
+    clearSearchHistory,
+    getPreferences,
+    resetPreferences,
+    clearAllBrowserData,
+    formatTemp,
+    formatWind,
+    tr,
+    trWeather,
   } = window.AppCommon;
 
   const statusBar = document.getElementById("saved-status");
-  const authView = document.getElementById("auth-view");
-  const accountView = document.getElementById("account-view");
-  const loginForm = document.getElementById("login-form");
-  const registerForm = document.getElementById("register-form");
-  const logoutBtn = document.getElementById("logout-btn");
-  const openDeleteBtn = document.getElementById("open-delete-account-btn");
-  const deleteForm = document.getElementById("delete-account-form");
-  const deletePasswordInput = document.getElementById("delete-account-password");
-  const cancelDeleteBtn = document.getElementById("cancel-delete-account-btn");
-  const confirmDeleteBtn = document.getElementById("confirm-delete-account-btn");
-  const favList = document.getElementById("fav-list");
+  const searchForm = document.getElementById("saved-search-form");
+  const searchInput = document.getElementById("saved-search-input");
+  const clearBtn = document.getElementById("saved-search-clear");
+  const resultsBox = document.getElementById("saved-search-results");
+
+  const favCountEl = document.getElementById("fav-count");
   const favEmpty = document.getElementById("fav-empty");
-  const favCount = document.getElementById("fav-count");
-  const historyList = document.getElementById("history-list");
+  const favList = document.getElementById("fav-list");
+  const clearSavedBtn = document.getElementById("clear-saved-btn");
+
   const historyEmpty = document.getElementById("history-empty");
+  const historyList = document.getElementById("history-list");
   const clearHistoryBtn = document.getElementById("clear-history-btn");
 
-  const searchForm = document.getElementById("fav-search-form");
-  const searchInput = document.getElementById("fav-search-input");
-  const clearBtn = document.getElementById("fav-search-clear");
-  const resultsBox = document.getElementById("fav-search-results");
+  const resetPrefsBtn = document.getElementById("reset-prefs-btn");
+  const clearAllBtn = document.getElementById("clear-all-data-btn");
 
   let debounceTimer = null;
   let lastResults = [];
 
-  function openHomeUrl(place) {
-    const params = new URLSearchParams({
-      lat: place.latitude,
-      lon: place.longitude,
-      name: place.name,
+  function openHomeUrl(item) {
+    const q = new URLSearchParams({
+      lat: item.latitude,
+      lon: item.longitude,
+      name: item.name,
+      region: item.region || "",
+      country: item.country || "",
     });
-    if (place.region) params.set("region", place.region);
-    if (place.country) params.set("country", place.country);
-    return `/?${params.toString()}`;
-  }
-
-  function renderAccountSummary(account) {
-    if (!account) return;
-    document.getElementById("account-username").textContent = account.username || "";
-    document.getElementById("account-email").textContent = account.email || "";
-    const createdEl = document.getElementById("account-created");
-    const favStatEl = document.getElementById("account-fav-stat");
-    const histStatEl = document.getElementById("account-hist-stat");
-    if (createdEl) createdEl.textContent = account.created_at ? String(account.created_at).slice(0, 10) : "—";
-    if (favStatEl) favStatEl.textContent = account.favourites_count != null ? String(account.favourites_count) : "—";
-    if (histStatEl) histStatEl.textContent = account.history_count != null ? String(account.history_count) : "—";
-  }
-
-  function showSignedIn(user) {
-    window.APP_CONFIG.currentUser = user;
-    document.getElementById("account-username").textContent = user.username;
-    document.getElementById("account-email").textContent = user.email;
-    if (deleteForm) {
-      deleteForm.hidden = true;
-      deleteForm.reset();
-    }
-    if (window.AppCommon.updateUtilityAccountLink) {
-      window.AppCommon.updateUtilityAccountLink(user);
-    }
-    authView.hidden = true;
-    accountView.hidden = false;
-    loadDashboard();
-  }
-
-  function showSignedOut() {
-    window.APP_CONFIG.currentUser = null;
-    if (deleteForm) {
-      deleteForm.hidden = true;
-      deleteForm.reset();
-    }
-    if (window.AppCommon.updateUtilityAccountLink) {
-      window.AppCommon.updateUtilityAccountLink(null);
-    }
-    authView.hidden = false;
-    accountView.hidden = true;
-    favList.innerHTML = "";
-    historyList.innerHTML = "";
+    return `/?${q.toString()}`;
   }
 
   function renderFavourites(items) {
-    favCount.textContent = items.length === 1 ? "1 place" : `${items.length} places`;
-    if (!items.length) {
+    const list = items || [];
+    if (favCountEl) favCountEl.textContent = String(list.length);
+    if (clearSavedBtn) clearSavedBtn.hidden = list.length === 0;
+
+    if (!list.length) {
+      favList.hidden = true;
       favList.innerHTML = "";
       favEmpty.hidden = false;
       return;
     }
 
     favEmpty.hidden = true;
-    favList.innerHTML = items
+    favList.hidden = false;
+    favList.innerHTML = list
       .map((item) => {
         const sub = [item.region, item.country].filter(Boolean).join(", ");
         const cur = item.current;
         const alerts = item.alerts || [];
-
-        let weatherBlock = `<span class="fav-weather-na">${escapeHtml(window.AppCommon.tr("common.unavailable"))}</span>`;
-        if (cur && cur.temp != null) {
-          weatherBlock = `
-            <span class="fav-weather">
-              ${iconSvg(cur.icon || "cloud", "icon-sm")}
-              <strong>${escapeHtml(window.AppCommon.formatTemp(cur.temp, 0))}</strong>
-              <span class="fav-cond">${escapeHtml(window.AppCommon.trWeather(cur.condition))}</span>
-            </span>
-          `;
-        } else if (item.weather_error) {
-          weatherBlock = `<span class="fav-weather-na">${escapeHtml(item.weather_error)}</span>`;
-        }
-
-        let alertBlock = "";
-        if (alerts.length > 0) {
-          const first = alerts[0];
-          const extra = alerts.length > 1 ? ` (+${alerts.length - 1})` : "";
-          const aTitle =
-            first.type === "heavy_rain"
-              ? window.AppCommon.tr("alerts.heavy_rain_warning")
-              : first.type === "heat"
-                ? window.AppCommon.tr("alerts.heat_warning")
-                : window.AppCommon.tr("alerts.strong_wind_warning");
-          alertBlock = `
-            <div class="fav-alert">
-              ${iconSvg("alert-triangle", "icon-sm")}
-              <span>${escapeHtml(aTitle)}: ${escapeHtml(window.AppCommon.formatAlertValue(first))} · ${escapeHtml(first.date_label)}${escapeHtml(extra)} · ${escapeHtml(window.AppCommon.tr("alerts.app_warning"))}</span>
-            </div>
-          `;
-        }
+        const tempText = cur && cur.temp != null ? formatTemp(cur.temp, 0) : "—";
+        const condText = cur ? trWeather(cur.condition || "") : (item.weather_error || tr("common.unavailable"));
+        const windText = cur && cur.wind != null ? formatWind(cur.wind, 0) : "—";
+        const rainText = cur && cur.rain_chance != null ? `${Math.round(cur.rain_chance)}%` : "—";
+        const alertHtml = alerts.length
+          ? `<span class="fav-alert-pill">${iconSvg("alert-triangle", "icon-sm")}<span>${escapeHtml(tr("saved.alert_count", { count: alerts.length }))}</span></span>`
+          : `<span class="fav-ok-pill">${escapeHtml(tr("saved.no_alerts"))}</span>`;
 
         return `
-          <li class="fav-row" data-id="${item.id}">
+          <li class="fav-row">
             <div class="fav-row-main">
               <div>
                 <a href="${openHomeUrl(item)}" class="fav-name">${escapeHtml(item.name)}</a>
-                <p class="fav-meta">${escapeHtml(sub ? `${sub} · ` : "")}${escapeHtml(formatCoords(item.latitude, item.longitude))}</p>
+                <p class="fav-meta">${escapeHtml(sub || formatCoords(item.latitude, item.longitude))}</p>
               </div>
-              <div class="fav-row-right">
-                ${weatherBlock}
-                <button type="button" class="remove-btn" data-remove-id="${item.id}" aria-label="${escapeHtml(window.AppCommon.tr("saved.remove"))} ${escapeHtml(item.name)}">${escapeHtml(window.AppCommon.tr("saved.remove"))}</button>
+              <div class="fav-weather">
+                <span class="fav-temp">${escapeHtml(tempText)}</span>
+                <span class="fav-cond">${cur ? iconSvg(cur.icon || "cloud", "icon-sm") : ""}${escapeHtml(condText)}</span>
               </div>
             </div>
-            ${alertBlock}
+            <div class="fav-row-foot">
+              <div class="fav-chips">
+                ${alertHtml}
+                <span class="fav-chip">${escapeHtml(tr("home.rain_chance"))}: ${escapeHtml(rainText)}</span>
+                <span class="fav-chip">${escapeHtml(tr("home.wind"))}: ${escapeHtml(windText)}</span>
+              </div>
+              <button
+                type="button"
+                class="text-action-btn fav-remove-btn"
+                data-lat="${escapeHtml(item.latitude)}"
+                data-lon="${escapeHtml(item.longitude)}"
+              >${escapeHtml(tr("saved.remove"))}</button>
+            </div>
           </li>
         `;
       })
@@ -156,15 +114,19 @@
   }
 
   function renderHistory(items) {
-    clearHistoryBtn.hidden = items.length === 0;
-    if (!items.length) {
+    const list = items || [];
+    if (clearHistoryBtn) clearHistoryBtn.hidden = list.length === 0;
+
+    if (!list.length) {
+      historyList.hidden = true;
       historyList.innerHTML = "";
       historyEmpty.hidden = false;
       return;
     }
 
     historyEmpty.hidden = true;
-    historyList.innerHTML = items
+    historyList.hidden = false;
+    historyList.innerHTML = list
       .map((item) => {
         const sub = [item.region, item.country].filter(Boolean).join(", ");
         const when = (item.searched_at || "").slice(0, 16).replace("T", " ");
@@ -181,224 +143,44 @@
       .join("");
   }
 
-  async function loadDashboard() {
-    setStatus(statusBar, "loading", "Loading your saved places and history...");
-    try {
-      const [accResp, favResp, histResp] = await Promise.all([
-        apiFetch("/api/account"),
-        apiFetch("/api/favourites?with_weather=1"),
-        apiFetch("/api/history"),
-      ]);
+  async function loadAll() {
+    const saved = getSavedPlaces();
+    const history = getSearchHistory();
+    renderHistory(history);
 
-      if (accResp.status === 401 || favResp.status === 401 || histResp.status === 401) {
-        showSignedOut();
-        setStatus(statusBar, "error", "Your session expired. Please sign in again.");
+    if (!saved.length) {
+      renderFavourites([]);
+      setStatus(statusBar, null, "");
+      return;
+    }
+
+    // Show saved places immediately before live weather arrives
+    renderFavourites(saved.map((p) => Object.assign({}, p, { current: null, alerts: [] })));
+    setStatus(statusBar, "loading", tr("saved.loading_weather"));
+    try {
+      const prefs = getPreferences();
+      const resp = await apiFetch("/api/saved-weather", {
+        method: "POST",
+        body: {
+          places: saved,
+          thresholds: {
+            rain_limit: prefs.heavy_rain_mm,
+            heat_limit: prefs.heat_temp_c,
+            wind_limit: prefs.strong_wind_kmh,
+          },
+        },
+      });
+      if (!resp.ok) {
+        setStatus(statusBar, "error", tr("saved.weather_error"));
         return;
       }
-
-      if (accResp.ok) {
-        const accData = await accResp.json();
-        renderAccountSummary(accData.account);
-      }
-      const favData = await favResp.json();
-      const histData = await histResp.json();
-      renderFavourites(favData.favourites || []);
-      renderHistory(histData.history || []);
+      const data = await resp.json();
+      renderFavourites(data.places || saved);
       setStatus(statusBar, null, "");
     } catch (_err) {
-      setStatus(statusBar, "error", "Could not load your saved places right now.");
+      setStatus(statusBar, "error", tr("saved.weather_error"));
     }
   }
-
-  async function saveFavourite(place) {
-    setStatus(statusBar, "loading", `Saving ${place.name}...`);
-    try {
-      const resp = await apiFetch("/api/favourites", {
-        method: "POST",
-        body: {
-          name: place.name,
-          region: place.region || "",
-          country: place.country || "",
-          latitude: place.latitude,
-          longitude: place.longitude,
-        },
-      });
-      const data = await resp.json();
-      if (!resp.ok) {
-        setStatus(statusBar, "error", data.error || "Could not save this place.");
-        return;
-      }
-      searchInput.value = "";
-      clearBtn.hidden = true;
-      hideResults();
-      await loadDashboard();
-    } catch (_err) {
-      setStatus(statusBar, "error", "Network error while saving place.");
-    }
-  }
-
-  // ---------- Auth forms ----------
-
-  async function readJsonSafe(resp) {
-    try {
-      return await resp.json();
-    } catch (_err) {
-      return { error: `Request failed (HTTP ${resp.status}).` };
-    }
-  }
-
-  loginForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const formData = new FormData(loginForm);
-    setStatus(statusBar, "loading", "Signing in...");
-    try {
-      const resp = await apiFetch("/api/login", {
-        method: "POST",
-        body: {
-          identifier: String(formData.get("identifier") || "").trim(),
-          password: String(formData.get("password") || ""),
-        },
-      });
-      const data = await readJsonSafe(resp);
-      if (!resp.ok) {
-        setStatus(statusBar, "error", data.error || `Sign in failed (HTTP ${resp.status}).`);
-        return;
-      }
-      setCsrfToken(data.csrf_token);
-      loginForm.reset();
-      showSignedIn(data.user);
-    } catch (_err) {
-      setStatus(statusBar, "error", "Network error while signing in.");
-    }
-  });
-
-  registerForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const formData = new FormData(registerForm);
-    setStatus(statusBar, "loading", "Creating your account...");
-    try {
-      const resp = await apiFetch("/api/register", {
-        method: "POST",
-        body: {
-          username: String(formData.get("username") || "").trim(),
-          email: String(formData.get("email") || "").trim(),
-          password: String(formData.get("password") || ""),
-        },
-      });
-      const data = await readJsonSafe(resp);
-      if (!resp.ok) {
-        setStatus(statusBar, "error", data.error || `Could not create account (HTTP ${resp.status}).`);
-        return;
-      }
-      setCsrfToken(data.csrf_token);
-      registerForm.reset();
-      showSignedIn(data.user);
-    } catch (_err) {
-      setStatus(statusBar, "error", "Network error while creating account.");
-    }
-  });
-
-  logoutBtn.addEventListener("click", async () => {
-    try {
-      const resp = await apiFetch("/api/logout", { method: "POST" });
-      const data = await resp.json();
-      if (data.csrf_token) setCsrfToken(data.csrf_token);
-      showSignedOut();
-      setStatus(statusBar, "info", "You have signed out.");
-    } catch (_err) {
-      setStatus(statusBar, "error", "Could not sign out. Please try again.");
-    }
-  });
-
-  if (openDeleteBtn && deleteForm) {
-    openDeleteBtn.addEventListener("click", () => {
-      deleteForm.hidden = !deleteForm.hidden;
-      if (!deleteForm.hidden && deletePasswordInput) {
-        deletePasswordInput.value = "";
-        deletePasswordInput.focus();
-      }
-    });
-  }
-
-  if (cancelDeleteBtn && deleteForm) {
-    cancelDeleteBtn.addEventListener("click", () => {
-      deleteForm.hidden = true;
-      deleteForm.reset();
-    });
-  }
-
-  if (deleteForm) {
-    deleteForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const password = deletePasswordInput ? deletePasswordInput.value : "";
-      if (!password) {
-        setStatus(statusBar, "error", "Enter your current password to confirm account deletion.");
-        return;
-      }
-      if (confirmDeleteBtn) confirmDeleteBtn.disabled = true;
-      setStatus(statusBar, "loading", "Deleting your account...");
-      try {
-        const resp = await apiFetch("/api/account/delete", {
-          method: "POST",
-          body: { password },
-        });
-        const data = await readJsonSafe(resp);
-        if (!resp.ok) {
-          setStatus(statusBar, "error", data.error || window.AppCommon.tr("saved.delete_wrong_password"));
-          return;
-        }
-        if (data.csrf_token) setCsrfToken(data.csrf_token);
-        showSignedOut();
-        setStatus(statusBar, "info", window.AppCommon.tr("saved.account_deleted"));
-      } catch (_err) {
-        setStatus(statusBar, "error", "Network error while deleting account.");
-      } finally {
-        if (confirmDeleteBtn) confirmDeleteBtn.disabled = false;
-      }
-    });
-  }
-
-  // ---------- Remove favourite & clear history ----------
-
-  favList.addEventListener("click", async (event) => {
-    const btn = event.target.closest("[data-remove-id]");
-    if (!btn) return;
-    const id = btn.getAttribute("data-remove-id");
-    btn.disabled = true;
-    try {
-      const resp = await apiFetch(`/api/favourites/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
-      if (!resp.ok) {
-        const data = await resp.json().catch(() => ({}));
-        setStatus(statusBar, "error", data.error || "Could not remove place.");
-        btn.disabled = false;
-        return;
-      }
-      await loadDashboard();
-    } catch (_err) {
-      setStatus(statusBar, "error", "Network error while removing place.");
-      btn.disabled = false;
-    }
-  });
-
-  clearHistoryBtn.addEventListener("click", async () => {
-    clearHistoryBtn.disabled = true;
-    try {
-      const resp = await apiFetch("/api/history", { method: "DELETE" });
-      if (!resp.ok) {
-        setStatus(statusBar, "error", "Could not clear search history.");
-      } else {
-        renderHistory([]);
-      }
-    } catch (_err) {
-      setStatus(statusBar, "error", "Network error while clearing history.");
-    } finally {
-      clearHistoryBtn.disabled = false;
-    }
-  });
-
-  // ---------- Add favourite search ----------
 
   function hideResults() {
     resultsBox.hidden = true;
@@ -408,7 +190,7 @@
   function renderResults(results) {
     lastResults = results;
     if (!results.length) {
-      resultsBox.innerHTML = '<div class="search-empty">No matching city or town found.</div>';
+      resultsBox.innerHTML = `<div class="search-empty">${escapeHtml(tr("common.no_match"))}</div>`;
       resultsBox.hidden = false;
       return;
     }
@@ -429,6 +211,25 @@
     resultsBox.hidden = false;
   }
 
+  function saveChosenPlace(place) {
+    const res = addSavedPlace({
+      name: place.name,
+      region: place.region || "",
+      country: place.country || "",
+      latitude: Number(place.latitude),
+      longitude: Number(place.longitude),
+    });
+    hideResults();
+    searchInput.value = "";
+    clearBtn.hidden = true;
+    if (res.created) {
+      setStatus(statusBar, null, tr("saved.saved_msg", { name: place.name }));
+    } else {
+      setStatus(statusBar, null, tr("saved.already_saved"));
+    }
+    loadAll();
+  }
+
   async function runSearch(query, autoFirst) {
     const clean = query.trim();
     if (clean.length < 2) {
@@ -440,19 +241,69 @@
       const data = await resp.json();
       if (!resp.ok) {
         hideResults();
-        setStatus(statusBar, "error", data.error || "Could not search locations.");
+        setStatus(statusBar, "error", data.error || tr("saved.search_error"));
         return;
       }
       const results = data.results || [];
       if (autoFirst && results.length) {
-        saveFavourite(results[0]);
+        saveChosenPlace(results[0]);
         return;
       }
       renderResults(results);
     } catch (_err) {
       hideResults();
-      setStatus(statusBar, "error", "Network error while searching.");
+      setStatus(statusBar, "error", tr("saved.search_error"));
     }
+  }
+
+  if (favList) {
+    favList.addEventListener("click", (event) => {
+      const btn = event.target.closest(".fav-remove-btn");
+      if (!btn) return;
+      const lat = Number(btn.dataset.lat);
+      const lon = Number(btn.dataset.lon);
+      removeSavedPlace(lat, lon);
+      setStatus(statusBar, null, tr("saved.removed_msg"));
+      loadAll();
+    });
+  }
+
+  if (clearSavedBtn) {
+    clearSavedBtn.addEventListener("click", () => {
+      if (!window.confirm(tr("saved.confirm_clear_saved"))) return;
+      clearSavedPlaces();
+      setStatus(statusBar, null, tr("saved.cleared_saved"));
+      loadAll();
+    });
+  }
+
+  if (clearHistoryBtn) {
+    clearHistoryBtn.addEventListener("click", () => {
+      clearSearchHistory();
+      renderHistory([]);
+      setStatus(statusBar, null, tr("saved.cleared_history"));
+    });
+  }
+
+  if (resetPrefsBtn) {
+    resetPrefsBtn.addEventListener("click", () => {
+      resetPreferences();
+      try {
+        localStorage.removeItem("giwp_lang");
+      } catch (_err) {
+        // Ignore storage errors
+      }
+      document.cookie = "giwp_lang=en; path=/; max-age=0; SameSite=Lax";
+      window.location.reload();
+    });
+  }
+
+  if (clearAllBtn) {
+    clearAllBtn.addEventListener("click", () => {
+      if (!window.confirm(tr("saved.confirm_clear_all"))) return;
+      clearAllBrowserData();
+      window.location.reload();
+    });
   }
 
   searchInput.addEventListener("input", () => {
@@ -475,7 +326,7 @@
   searchForm.addEventListener("submit", (event) => {
     event.preventDefault();
     if (searchInput.value.trim().length < 2) {
-      setStatus(statusBar, "error", "Enter at least 2 letters to search for a city or town.");
+      setStatus(statusBar, "error", tr("saved.min_chars"));
       return;
     }
     runSearch(searchInput.value, true);
@@ -485,14 +336,14 @@
     const item = event.target.closest(".search-result-item");
     if (!item) return;
     const place = lastResults[Number(item.dataset.index)];
-    if (place) saveFavourite(place);
+    if (place) saveChosenPlace(place);
   });
 
   document.addEventListener("click", (event) => {
     if (!searchForm.contains(event.target)) hideResults();
   });
 
-  if (window.APP_CONFIG && window.APP_CONFIG.currentUser) {
-    loadDashboard();
-  }
+  window.addEventListener("giwp:prefs-changed", loadAll);
+
+  loadAll();
 })();

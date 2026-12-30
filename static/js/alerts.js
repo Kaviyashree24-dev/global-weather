@@ -127,7 +127,18 @@
     activePlace = place;
     setStatus(statusBar, "loading", `Checking 7-day forecast for ${place.name}...`);
     try {
-      const url = `/api/alerts?lat=${encodeURIComponent(place.latitude)}&lon=${encodeURIComponent(place.longitude)}&name=${encodeURIComponent(place.name)}&${thresholdQuery()}`;
+      const { getSavedPlaces } = window.AppCommon;
+      const params = new URLSearchParams({
+        lat: String(place.latitude),
+        lon: String(place.longitude),
+        name: place.name || "Selected location",
+      });
+      getSavedPlaces()
+        .slice(0, 10)
+        .forEach((p) => {
+          params.append("extra", `${p.name}|${p.latitude}|${p.longitude}`);
+        });
+      const url = `/api/alerts?${params.toString()}&${thresholdQuery()}`;
       const resp = await fetch(url);
       const data = await resp.json();
       if (!resp.ok) {

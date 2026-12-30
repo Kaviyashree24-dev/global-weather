@@ -82,8 +82,8 @@ def _fetch_recorded_day(lat, lon, target_date_str):
 
 
 def save_daily_predictions():
-    """Save tomorrow's RF and Open-Meteo predictions for each unique saved place (never overwrites)."""
-    places = database.list_unique_saved_places()
+    """Save tomorrow's RF and Open-Meteo predictions for tracked places (never overwrites)."""
+    places = database.list_tracked_places()
     if not places:
         return {"places_tracked": 0, "saved": 0, "skipped_existing": 0, "errors": 0}
 
@@ -248,7 +248,7 @@ def _compute_window_stats(rows, min_results):
 def get_tracker_summary(lat=None, lon=None):
     """Build 7-day and 30-day accuracy summaries plus chart series and recent saved logs."""
     min_results = config.TRACKER_MIN_RESULTS
-    places = database.list_unique_saved_places()
+    places = database.list_tracked_places()
     all_rows = database.list_prediction_logs(limit=120, lat=lat, lon=lon)
 
     verified_rows = [r for r in all_rows if r["actual_temp_max"] is not None]

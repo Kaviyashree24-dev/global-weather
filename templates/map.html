@@ -103,38 +103,6 @@
         <span>+48h</span>
       </div>
     </div>
-    <section class="rain-reports-box" aria-label="{{ t.map.reports_heading }}">
-      <div class="rain-reports-head">
-        <div>
-          <h2 class="rain-reports-title">{{ t.map.reports_heading }}</h2>
-          <p class="rain-reports-sub">{{ t.map.reports_badge }}</p>
-        </div>
-        <span id="report-count-pill" class="report-count-pill">{{ t.map.report_count_zero }}</span>
-      </div>
-
-      {% if current_user %}
-      <div class="rain-report-actions">
-        <button type="button" id="report-rain-btn" class="btn btn-report-rain" data-is-raining="1">
-          <span class="btn-icon" data-icon="rain" data-icon-size="icon-sm"></span>
-          <span>{{ t.map.report_raining_btn }}</span>
-        </button>
-        <button type="button" id="report-dry-btn" class="btn btn-secondary" data-is-raining="0">
-          <span class="btn-icon" data-icon="sun" data-icon-size="icon-sm"></span>
-          <span>{{ t.map.report_dry_btn }}</span>
-        </button>
-      </div>
-      {% else %}
-      <p class="rain-report-login">
-        {{ t.map.report_login_hint }}
-        <a href="{{ url_for('saved_page') }}">{{ t.saved.sign_in }}</a>
-      </p>
-      {% endif %}
-
-      <p id="report-status" class="report-status" role="status" aria-live="polite" hidden></p>
-      <p class="rain-report-privacy">{{ t.map.report_privacy_note }}</p>
-      <ul id="map-reports-list" class="map-reports-list" hidden></ul>
-    </section>
-
     <p class="map-hint">{{ t.map.hint }}</p>
   </section>
 
