@@ -716,23 +716,24 @@ def _snap_bounds(south, west, north, east):
 
     west = float(west)
     east = float(east)
-    # Handle maps zoomed out past 180° width or crossing the antimeridian
     lon_span = east - west
-    if lon_span <= 0 or lon_span >= 340.0:
-        west, east = -170.0, 170.0
-    else:
-        while west < -180.0:
-            west += 360.0
-            east += 360.0
-        while east > 180.0 and west > -180.0:
-            west -= 360.0
-            east -= 360.0
-        west = max(-180.0, west)
-        east = min(180.0, east)
-        if east <= west:
-            east = min(180.0, west + 0.5)
+    lat_span = north - south
+    # Collapse wide/world-zoom views into one shared cache entry to stay well under free-tier limits
+    if lon_span <= 0 or lon_span >= 120.0 or lat_span >= 70.0:
+        return -55.0, -170.0, 70.0, 170.0
 
-    step = _pick_snap_step(max(north - south, east - west))
+    while west < -180.0:
+        west += 360.0
+        east += 360.0
+    while east > 180.0 and west > -180.0:
+        west -= 360.0
+        east -= 360.0
+    west = max(-180.0, west)
+    east = min(180.0, east)
+    if east <= west:
+        east = min(180.0, west + 0.5)
+
+    step = _pick_snap_step(max(lat_span, east - west))
     s_snap = max(-80.0, round(math.floor(south / step) * step, 2))
     n_snap = min(80.0, round(math.ceil(north / step) * step, 2))
     w_snap = max(-180.0, round(math.floor(west / step) * step, 2))

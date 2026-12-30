@@ -42,14 +42,16 @@
     center: [initialPlace.latitude, initialPlace.longitude],
     zoom: 7,
     minZoom: 2,
+    maxBounds: [[-82, -180], [82, 180]],
+    maxBoundsViscosity: 0.7,
     worldCopyJump: true,
     zoomControl: true,
   });
 
-  // Base layers: Dark & Light (OpenStreetMap), Satellite (NASA GIBS VIIRS SNPP True Color, keyless/public domain)
+  // Base layers: Dark & Light (OpenStreetMap), Satellite (NASA GIBS Blue Marble Next Generation, gap-free/public domain)
   const osmUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const gibsUrl =
-    "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg";
+    "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg";
 
   const BASE_LAYERS = {
     dark: {
@@ -68,9 +70,10 @@
     },
     satellite: {
       layer: L.tileLayer(gibsUrl, {
-        maxNativeZoom: 9,
-        maxZoom: 16,
-        attribution: "Imagery from NASA GIBS / ESDIS (VIIRS SNPP True Color)",
+        maxNativeZoom: 8,
+        maxZoom: 14,
+        bounds: [[-85, -180], [85, 180]],
+        attribution: "Imagery from NASA GIBS / ESDIS (Blue Marble Next Generation)",
       }),
       credit: "We acknowledge imagery from NASA's GIBS (ESDIS)",
     },
@@ -259,7 +262,7 @@
   function scheduleRainGridFetch() {
     if (!rainLayerEnabled) return;
     clearTimeout(rainDebounceTimer);
-    rainDebounceTimer = setTimeout(() => fetchRainGridForView(false), 1200);
+    rainDebounceTimer = setTimeout(() => fetchRainGridForView(false), 1600);
   }
 
   function setRainLayerEnabled(enabled) {
