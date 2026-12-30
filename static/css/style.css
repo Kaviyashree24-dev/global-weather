@@ -1,28 +1,28 @@
 /* Global Intelligence and Weather Prediction
-   Light grey and gold palette — single source of truth via CSS variables.
+   Dark grey, pale grey, and gold palette — single source of truth via CSS variables.
    No dark blue, green, gradients, glow, or glass surfaces. */
 
 :root {
   /* Core palette */
-  --bg-page: #EBEBEB;
-  --bg-surface: #F7F7F7;
-  --text-main: #1F1F1F;
-  --text-secondary: #525252;
-  --border: #CFCFCF;
-  --accent: #C9972C;
-  --accent-ink: #8A6412;
+  --bg-page: #2B2B2B;
+  --bg-surface: #383838;
+  --text-main: #E6E6E6;
+  --text-secondary: #C6C6C6;
+  --border: #6B6B6B;
+  --accent: #D4A83C;
+  --accent-ink: #E5BF5E;
   --accent-text: #1F1F1F;
-  --warning: #B8422B;
+  --warning: #F58B73;
 
   /* Derived flat surfaces (core colors with alpha) */
-  --bg-inset: rgba(247, 247, 247, 0.88);
-  --bg-subtle: rgba(31, 31, 31, 0.05);
-  --border-strong: rgba(82, 82, 82, 0.36);
+  --bg-inset: rgba(43, 43, 43, 0.80);
+  --bg-subtle: rgba(230, 230, 230, 0.09);
+  --border-strong: rgba(230, 230, 230, 0.36);
   --text-muted: var(--text-secondary);
-  --accent-hover: rgba(201, 151, 44, 0.85);
-  --accent-soft: rgba(201, 151, 44, 0.16);
+  --accent-hover: rgba(212, 168, 60, 0.86);
+  --accent-soft: rgba(212, 168, 60, 0.16);
   --accent-border: var(--accent);
-  --warning-soft: rgba(184, 66, 43, 0.12);
+  --warning-soft: rgba(245, 139, 115, 0.15);
   --warning-border: var(--warning);
 
   /* Shared semantic aliases for all pages & legacy selectors */
@@ -7648,17 +7648,17 @@ textarea::placeholder {
 
 /* Scrim over lakeside weather photo uses deep forest tone for crisp legibility */
 .photo-hero-scrim {
-  background-color: rgba(31, 31, 31, 0.16);
+  background-color: rgba(31, 31, 31, 0.42);
 }
 
 .photo-reading-block {
-  background-color: rgba(247, 247, 247, 0.88);
-  border: 1px solid rgba(82, 82, 82, 0.24);
+  background-color: rgba(43, 43, 43, 0.78);
+  border: 1px solid rgba(230, 230, 230, 0.24);
 }
 
 .photo-credit {
-  background-color: rgba(247, 247, 247, 0.88);
-  border: 1px solid rgba(82, 82, 82, 0.22);
+  background-color: rgba(43, 43, 43, 0.80);
+  border: 1px solid rgba(230, 230, 230, 0.22);
   color: var(--text-main);
 }
 
@@ -7668,11 +7668,11 @@ textarea::placeholder {
   border-color: var(--border);
 }
 .rain-swatch.is-light {
-  background-color: rgba(82, 82, 82, 0.28);
+  background-color: rgba(198, 198, 198, 0.45);
   border-color: var(--text-secondary);
 }
 .rain-swatch.is-moderate {
-  background-color: rgba(201, 151, 44, 0.52);
+  background-color: rgba(212, 168, 60, 0.62);
   border-color: var(--accent);
 }
 .rain-swatch.is-heavy {
@@ -7688,7 +7688,7 @@ textarea::placeholder {
   border: 1px solid var(--border);
 }
 .rc-swatch.rc-low {
-  background-color: rgba(201, 151, 44, 0.42);
+  background-color: rgba(212, 168, 60, 0.50);
 }
 .rc-swatch.rc-high {
   background-color: var(--accent);
@@ -7759,7 +7759,7 @@ textarea::placeholder {
   color: var(--accent-text) !important;
 }
 .world-map .leaflet-control-attribution {
-  background-color: rgba(247, 247, 247, 0.90) !important;
+  background-color: rgba(43, 43, 43, 0.88) !important;
   color: var(--text-secondary) !important;
 }
 .world-map .leaflet-control-attribution a {
@@ -7771,7 +7771,7 @@ textarea::placeholder {
 }
 .nearby-chip {
   border-color: var(--accent);
-  background-color: rgba(247, 247, 247, 0.92);
+  background-color: rgba(43, 43, 43, 0.90);
   color: var(--text-main);
 }
 .nearby-chip .icon {
@@ -7979,19 +7979,19 @@ textarea::placeholder {
 }
 
 .day-light-scrim.is-dawn {
-  background-color: rgba(201, 151, 44, 0.14);
+  background-color: rgba(212, 168, 60, 0.16);
 }
 
 .day-light-scrim.is-day {
-  background-color: rgba(31, 31, 31, 0.08);
+  background-color: rgba(31, 31, 31, 0.26);
 }
 
 .day-light-scrim.is-dusk {
-  background-color: rgba(184, 66, 43, 0.16);
+  background-color: rgba(245, 139, 115, 0.16);
 }
 
 .day-light-scrim.is-night {
-  background-color: rgba(31, 31, 31, 0.48);
+  background-color: rgba(25, 25, 25, 0.62);
 }
 
 .day-stage-foreground {
@@ -8017,7 +8017,7 @@ textarea::placeholder {
   align-items: center;
   padding: 4px 10px;
   border-radius: 999px;
-  background-color: rgba(247, 247, 247, 0.90);
+  background-color: rgba(43, 43, 43, 0.84);
   border: 1px solid var(--border);
   color: var(--text-main);
   font-size: 12px;
@@ -8045,8 +8045,8 @@ textarea::placeholder {
 .day-reading-card {
   padding: 16px 20px;
   border-radius: 12px;
-  background-color: rgba(247, 247, 247, 0.88);
-  border: 1px solid rgba(82, 82, 82, 0.24);
+  background-color: rgba(43, 43, 43, 0.78);
+  border: 1px solid rgba(230, 230, 230, 0.24);
   max-width: 360px;
 }
 
@@ -8097,8 +8097,8 @@ textarea::placeholder {
   gap: 6px;
   padding: 8px 12px 10px;
   border-radius: 12px;
-  background-color: rgba(247, 247, 247, 0.88);
-  border: 1px solid rgba(82, 82, 82, 0.24);
+  background-color: rgba(43, 43, 43, 0.78);
+  border: 1px solid rgba(230, 230, 230, 0.24);
 }
 
 .day-character-svg {
@@ -8125,8 +8125,8 @@ textarea::placeholder {
 .day-updated {
   font-size: 11.5px;
   color: var(--text-main);
-  background-color: rgba(247, 247, 247, 0.88);
-  border: 1px solid rgba(82, 82, 82, 0.22);
+  background-color: rgba(43, 43, 43, 0.80);
+  border: 1px solid rgba(230, 230, 230, 0.22);
   padding: 3px 8px;
   border-radius: 4px;
 }

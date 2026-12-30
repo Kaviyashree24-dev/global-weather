@@ -99,8 +99,8 @@ window.AppCommon = (function () {
             <stop offset="100%" stop-color="#9e7118"/>
           </radialGradient>
           <radialGradient id="${glow}" cx="50%" cy="50%" r="50%">
-            <stop offset="40%" stop-color="#c9972c" stop-opacity="0.22"/>
-            <stop offset="100%" stop-color="#c9972c" stop-opacity="0"/>
+            <stop offset="40%" stop-color="#e5bf5e" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#e5bf5e" stop-opacity="0"/>
           </radialGradient>
           <mask id="${m}">
             <rect width="32" height="32" fill="#000"/>
@@ -110,22 +110,22 @@ window.AppCommon = (function () {
         </defs>
         <circle cx="16" cy="16" r="14" fill="url(#${glow})"/>
         <g mask="url(#${m})">
-          <circle cx="15.5" cy="16" r="9.4" fill="url(#${g})" stroke="#8a6412" stroke-width="0.6"/>
-          <circle cx="11.2" cy="19.2" r="1.4" fill="#8a6412" fill-opacity="0.34"/>
-          <circle cx="14.5" cy="21.5" r="0.95" fill="#8a6412" fill-opacity="0.30"/>
+          <circle cx="15.5" cy="16" r="9.4" fill="url(#${g})"/>
+          <circle cx="11.2" cy="19.2" r="1.4" fill="#a88032" fill-opacity="0.32"/>
+          <circle cx="14.5" cy="21.5" r="0.95" fill="#a88032" fill-opacity="0.28"/>
         </g>
-        <path d="M23.5 5.5 L24.2 7.5 L26.2 8.2 L24.2 8.9 L23.5 10.9 L22.8 8.9 L20.8 8.2 L22.8 7.5 Z" fill="#c9972c"/>
-        <circle cx="26.5" cy="14" r="1.1" fill="#b5831f"/>`;
+        <path d="M23.5 5.5 L24.2 7.5 L26.2 8.2 L24.2 8.9 L23.5 10.9 L22.8 8.9 L20.8 8.2 L22.8 7.5 Z" fill="#f7e4a8"/>
+        <circle cx="26.5" cy="14" r="1.0" fill="#e5bf5e" fill-opacity="0.92"/>`;
     },
     _cloudShapes(dark) {
       const top = _uid("ct");
       const back = _uid("cb");
-      const topA = dark ? "#cfd4cf" : "#ffffff";
-      const topB = dark ? "#9fa7a0" : "#e3e1d9";
-      const topC = dark ? "#68706a" : "#9c9a92";
-      const backA = dark ? "#7a827b" : "#c5c5be";
-      const backB = dark ? "#4c544e" : "#808078";
-      const rim = dark ? "#4a504b" : "#8b8880";
+      const topA = dark ? "#d8d8d8" : "#f7f7f7";
+      const topB = dark ? "#aeaeae" : "#dedede";
+      const topC = dark ? "#747474" : "#a3a3a3";
+      const backA = dark ? "#8c8c8c" : "#c8c8c8";
+      const backB = dark ? "#595959" : "#8a8a8a";
+      const rim = dark ? "#3f3f3f" : "#9a9a9a";
       return `
         <defs>
           <linearGradient id="${top}" x1="0" y1="0" x2="0" y2="1">
@@ -253,7 +253,7 @@ window.AppCommon = (function () {
           </linearGradient>
         </defs>
         <g transform="translate(0, -3.2) scale(0.96)">${WEATHER_3D_BUILDERS._cloudShapes(true)}</g>
-        <polygon points="17.8,16.5 11.4,24.1 16.0,24.1 13.8,30.2 21.8,21.4 17.0,21.4" fill="url(#${b})" stroke="#525252" stroke-width="0.6" stroke-linejoin="round"/>`;
+        <polygon points="17.8,16.5 11.4,24.1 16.0,24.1 13.8,30.2 21.8,21.4 17.0,21.4" fill="url(#${b})" stroke="#1f1f1f" stroke-width="0.6" stroke-linejoin="round"/>`;
     },
   };
 
