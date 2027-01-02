@@ -1,26 +1,27 @@
 /* Global Intelligence and Weather Prediction
-   Light grey and gold palette — single source of truth via CSS variables.
-   No dark blue, green, gradients, glow, or glass surfaces. */
+   Unified light grey and gold palette — single source of truth via CSS variables.
+   Replaces Forest and gold and all earlier themes. No dark blue, gradients, or glow. */
 
 :root {
   /* Core palette */
-  --bg-page: #EBEBEB;
+  --bg-page: #ECECEC;
   --bg-surface: #F7F7F7;
-  --text-main: #1F1F1F;
-  --text-secondary: #525252;
+  --text-main: #1F1E1C;
+  --text-secondary: #55534F;
   --border: #CFCFCF;
-  --accent: #C9972C;
-  --accent-ink: #8A6412;
-  --accent-text: #1F1F1F;
+  --accent: #C9982F;
+  --accent-ink: #7A5A0E;
+  --accent-text: #1F1E1C;
+  --nav-active: #EFE8D5;
   --warning: #B8422B;
 
   /* Derived flat surfaces (core colors with alpha) */
-  --bg-inset: rgba(247, 247, 247, 0.88);
-  --bg-subtle: rgba(31, 31, 31, 0.05);
-  --border-strong: rgba(82, 82, 82, 0.36);
+  --bg-inset: rgba(247, 247, 247, 0.92);
+  --bg-subtle: rgba(31, 30, 28, 0.05);
+  --border-strong: rgba(85, 83, 79, 0.36);
   --text-muted: var(--text-secondary);
-  --accent-hover: rgba(201, 151, 44, 0.85);
-  --accent-soft: rgba(201, 151, 44, 0.16);
+  --accent-hover: rgba(201, 152, 47, 0.86);
+  --accent-soft: rgba(201, 152, 47, 0.16);
   --accent-border: var(--accent);
   --warning-soft: rgba(184, 66, 43, 0.12);
   --warning-border: var(--warning);
@@ -5939,11 +5940,17 @@ body.page-home .scene-preview-select {
 
 .photo-hero-img {
   opacity: 0;
-  transition: opacity 0.65s ease;
+  display: none;
+  transition: none;
 }
 
 .photo-hero-img.is-active {
   opacity: 1;
+  display: block;
+}
+
+.photo-hero.scene-loading {
+  background-color: var(--bg-surface);
 }
 
 .photo-ripple {
@@ -7544,7 +7551,7 @@ body.page-home .dark-panel {
   color: var(--accent-text);
 }
 
-/* Primary/accent background buttons always have crisp dark forest text */
+/* Primary gold buttons always have crisp dark text (#1F1E1C) */
 .btn-primary,
 .lang-btn.is-active,
 .metric-tab-btn.is-active,
@@ -7560,10 +7567,10 @@ body.page-home .dark-panel {
   color: var(--accent-text);
 }
 
-/* Active nav item stays subtle dark forest with gold text */
+/* Selected menu item uses warm pale gold (#EFE8D5) with deep gold text */
 .nav-item.is-active,
 .mobile-more-item.is-active {
-  background-color: var(--accent-soft);
+  background-color: var(--nav-active);
   color: var(--accent-ink);
   border-color: var(--accent);
 }
@@ -7583,7 +7590,7 @@ select,
 textarea,
 .search-input,
 .nila-input {
-  background-color: var(--bg-page);
+  background-color: var(--bg-surface);
   border-color: var(--border);
   color: var(--text-main);
 }
@@ -7594,7 +7601,7 @@ textarea::placeholder {
   opacity: 0.78;
 }
 
-/* Flat Forest and gold chart/panel consistency across all pages */
+/* Flat light grey and gold chart/panel consistency across all pages */
 .card,
 .panel,
 .chart-card,
@@ -7646,19 +7653,19 @@ textarea::placeholder {
   color: var(--accent-text);
 }
 
-/* Scrim over lakeside weather photo uses deep forest tone for crisp legibility */
+/* Soft scrim over lakeside weather photo for crisp text legibility */
 .photo-hero-scrim {
-  background-color: rgba(31, 31, 31, 0.16);
+  background-color: rgba(31, 30, 28, 0.16);
 }
 
 .photo-reading-block {
-  background-color: rgba(247, 247, 247, 0.88);
-  border: 1px solid rgba(82, 82, 82, 0.24);
+  background-color: rgba(247, 247, 247, 0.92);
+  border: 1px solid rgba(207, 207, 207, 0.9);
 }
 
 .photo-credit {
-  background-color: rgba(247, 247, 247, 0.88);
-  border: 1px solid rgba(82, 82, 82, 0.22);
+  background-color: rgba(247, 247, 247, 0.92);
+  border: 1px solid rgba(207, 207, 207, 0.9);
   color: var(--text-main);
 }
 
@@ -7668,11 +7675,11 @@ textarea::placeholder {
   border-color: var(--border);
 }
 .rain-swatch.is-light {
-  background-color: rgba(82, 82, 82, 0.28);
+  background-color: rgba(85, 83, 79, 0.28);
   border-color: var(--text-secondary);
 }
 .rain-swatch.is-moderate {
-  background-color: rgba(201, 151, 44, 0.52);
+  background-color: rgba(201, 152, 47, 0.52);
   border-color: var(--accent);
 }
 .rain-swatch.is-heavy {
@@ -7688,7 +7695,7 @@ textarea::placeholder {
   border: 1px solid var(--border);
 }
 .rc-swatch.rc-low {
-  background-color: rgba(201, 151, 44, 0.42);
+  background-color: rgba(201, 152, 47, 0.42);
 }
 .rc-swatch.rc-high {
   background-color: var(--accent);
@@ -7979,11 +7986,11 @@ textarea::placeholder {
 }
 
 .day-light-scrim.is-dawn {
-  background-color: rgba(201, 151, 44, 0.14);
+  background-color: rgba(201, 152, 47, 0.14);
 }
 
 .day-light-scrim.is-day {
-  background-color: rgba(31, 31, 31, 0.08);
+  background-color: rgba(31, 30, 28, 0.08);
 }
 
 .day-light-scrim.is-dusk {
@@ -7991,7 +7998,7 @@ textarea::placeholder {
 }
 
 .day-light-scrim.is-night {
-  background-color: rgba(31, 31, 31, 0.48);
+  background-color: rgba(31, 30, 28, 0.18);
 }
 
 .day-stage-foreground {
@@ -8045,8 +8052,8 @@ textarea::placeholder {
 .day-reading-card {
   padding: 16px 20px;
   border-radius: 12px;
-  background-color: rgba(247, 247, 247, 0.88);
-  border: 1px solid rgba(82, 82, 82, 0.24);
+  background-color: rgba(247, 247, 247, 0.92);
+  border: 1px solid rgba(207, 207, 207, 0.9);
   max-width: 360px;
 }
 
@@ -8097,8 +8104,8 @@ textarea::placeholder {
   gap: 6px;
   padding: 8px 12px 10px;
   border-radius: 12px;
-  background-color: rgba(247, 247, 247, 0.88);
-  border: 1px solid rgba(82, 82, 82, 0.24);
+  background-color: rgba(247, 247, 247, 0.92);
+  border: 1px solid rgba(207, 207, 207, 0.9);
 }
 
 .day-character-svg {
@@ -8125,8 +8132,8 @@ textarea::placeholder {
 .day-updated {
   font-size: 11.5px;
   color: var(--text-main);
-  background-color: rgba(247, 247, 247, 0.88);
-  border: 1px solid rgba(82, 82, 82, 0.22);
+  background-color: rgba(247, 247, 247, 0.92);
+  border: 1px solid rgba(207, 207, 207, 0.9);
   padding: 3px 8px;
   border-radius: 4px;
 }

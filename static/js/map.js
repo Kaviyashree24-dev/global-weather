@@ -106,7 +106,7 @@
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
 
-  // Flat discrete ramp using only Forest & gold / warning variables (no blue, no old orange)
+  // Flat discrete ramp using only light grey & gold / warning variables (no blue, no old orange)
   function rainCellStyle(mm) {
     const val = Number(mm || 0);
     const secondary = mapCssVar("--text-secondary");

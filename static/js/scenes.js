@@ -1,11 +1,10 @@
-/* Realistic lakeside weather photo crossfader + moving overlays:
+/* Realistic lakeside weather single-photo switcher + moving overlays:
    rain streaks + lake ripples, falling snowflakes, drifting clouds, drifting fog,
    soft lightning, twinkling stars, and warm sunlight.
    Zero dark blue/navy. Motion stops under prefers-reduced-motion: reduce. */
 
 window.WeatherScenes = (function () {
   const PHOTO_BASE = "/static/images/weather/";
-  let activeLayerId = "a";
 
   const SCENE_PHOTOS = {
     "clear-day": "sun.jpg",
@@ -176,51 +175,62 @@ window.WeatherScenes = (function () {
 
   let swapToken = 0;
 
-  function crossfadePhoto(heroEl, targetSrc) {
-    const layerA = heroEl.querySelector("#hero-photo-a");
-    const layerB = heroEl.querySelector("#hero-photo-b");
-    if (!layerA || !layerB) return;
+  function swapPhoto(heroEl, targetSrc) {
+    const imgEl = heroEl.querySelector("#hero-photo-a");
+    if (!imgEl) return;
 
     const token = ++swapToken;
-    layerA.onload = null;
-    layerB.onload = null;
+    const show = () => {
+      if (token !== swapToken) return;
+      imgEl.classList.add("is-active");
+    };
+    const hide = () => {
+      if (token !== swapToken) return;
+      imgEl.classList.remove("is-active");
+    };
 
-    const currentEl = activeLayerId === "a" ? layerA : layerB;
-    const nextEl = activeLayerId === "a" ? layerB : layerA;
-    const targetFile = targetSrc.replace(PHOTO_BASE, "");
-    const curSrc = currentEl.getAttribute("src") || "";
-
-    // Ensure both layers are cleanly synced when returning to same scene
-    if (curSrc.endsWith(targetFile)) {
-      currentEl.classList.add("is-active");
-      nextEl.classList.remove("is-active");
+    const curSrc = imgEl.getAttribute("src") || "";
+    if (curSrc === targetSrc) {
+      if (imgEl.complete && imgEl.naturalWidth > 0) {
+        imgEl.onload = null;
+        imgEl.onerror = null;
+        show();
+      } else {
+        imgEl.onload = show;
+        imgEl.onerror = hide;
+      }
       return;
     }
 
-    const swap = () => {
-      if (token !== swapToken) return;
-      nextEl.classList.add("is-active");
-      currentEl.classList.remove("is-active");
-      activeLayerId = activeLayerId === "a" ? "b" : "a";
-    };
+    // Remove the old image immediately so two people can never overlap
+    imgEl.onload = null;
+    imgEl.onerror = null;
+    imgEl.classList.remove("is-active");
+    imgEl.removeAttribute("src");
 
-    nextEl.onload = swap;
-    nextEl.setAttribute("src", targetSrc);
-    if (nextEl.complete && nextEl.naturalWidth > 0) {
-      swap();
+    imgEl.onload = show;
+    imgEl.onerror = hide;
+    imgEl.setAttribute("src", targetSrc);
+    if (imgEl.complete && imgEl.naturalWidth > 0) {
+      show();
     }
   }
 
   function applyScene(heroEl, overlayEl, _legacyLakesideEl, sceneKey) {
     if (!heroEl) return;
     const key = SCENE_PHOTOS[sceneKey] ? sceneKey : "cloudy-day";
-    heroEl.className = `photo-hero scene-${key}`;
-    crossfadePhoto(heroEl, `${PHOTO_BASE}${SCENE_PHOTOS[key]}`);
+    const isDayStage = heroEl.classList.contains("day-stage-scene");
+    heroEl.className = isDayStage
+      ? `photo-hero day-stage-scene scene-${key}`
+      : `photo-hero scene-${key}`;
 
     if (overlayEl) {
+      overlayEl.innerHTML = "";
       overlayEl.dataset.sceneKey = key;
       overlayEl.innerHTML = buildOverlay(key);
     }
+
+    swapPhoto(heroEl, `${PHOTO_BASE}${SCENE_PHOTOS[key]}`);
   }
 
   return {

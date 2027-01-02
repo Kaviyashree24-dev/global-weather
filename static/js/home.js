@@ -890,25 +890,27 @@
 
   function getDaylightPhase(hourNum, isDayFlag) {
     if (isDayFlag === 0 || isDayFlag === false) {
-      if (hourNum >= 5 && hourNum <= 6) return "dawn";
-      if (hourNum >= 18 && hourNum <= 19) return "dusk";
       return "night";
     }
-    if (hourNum >= 5 && hourNum <= 7) return "dawn";
-    if (hourNum >= 17 && hourNum <= 19) return "dusk";
+    if (hourNum >= 5 && hourNum <= 6) return "dawn";
+    if (hourNum >= 17 && hourNum <= 18) return "dusk";
     return "day";
   }
 
   function resolveOutfitMode(sceneKey, tempC, uvIndex, rainChance, rainMm) {
     if (sceneKey === "thunderstorm") return "storm";
-    if (
+    const isClearScene =
+      sceneKey === "clear-day" || sceneKey === "clear-night" || sceneKey === "heat";
+    const isRainScene =
       sceneKey === "rain" ||
       sceneKey === "rain-night" ||
       sceneKey === "heavy-rain" ||
       sceneKey === "drizzle" ||
-      sceneKey === "drizzle-night" ||
+      sceneKey === "drizzle-night";
+    if (
+      isRainScene ||
       Number(rainMm || 0) >= 0.3 ||
-      Number(rainChance || 0) >= 60
+      (!isClearScene && Number(rainChance || 0) >= 60)
     ) {
       return "rain";
     }
@@ -921,7 +923,7 @@
     return "casual";
   }
 
-  // Flat original vector silhouette using ONLY Forest and gold CSS variables
+  // Flat original vector silhouette using only the unified light grey & gold CSS variables
   function renderCharacterOutfitSvg(mode) {
     const svg = document.getElementById("day-character-svg");
     const labelEl = document.getElementById("day-outfit-label");
@@ -929,7 +931,7 @@
 
     const head = `<circle cx="60" cy="60" r="9.5" fill="var(--text-main)" />`;
     const legs = `<path d="M53 108 L51 132 M67 108 L69 132" stroke="var(--text-main)" stroke-width="5" stroke-linecap="round"/>`;
-    const ground = `<ellipse cx="60" cy="134" rx="28" ry="3.5" fill="rgba(31, 31, 31, 0.22)" />`;
+    const ground = `<ellipse cx="60" cy="134" rx="28" ry="3.5" fill="rgba(31, 30, 28, 0.20)" />`;
 
     let body = "";
     let extra = "";
@@ -1671,8 +1673,8 @@
     const warning = cssVar("--warning");
     if (c >= 80) return warning;
     if (c >= 60) return accent;
-    if (c >= 35) return "rgba(201, 151, 44, 0.58)";
-    if (c >= 15) return "rgba(82, 82, 82, 0.28)";
+    if (c >= 35) return "rgba(201, 152, 47, 0.58)";
+    if (c >= 15) return "rgba(85, 83, 79, 0.28)";
     return cssVar("--bg-page");
   }
 
