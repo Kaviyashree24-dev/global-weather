@@ -354,14 +354,25 @@
         const msgWrap = appendMessage("bot", data.reply || "—", true);
         if (data.sources && msgWrap) {
           const s = data.sources;
-          const timeText = s.alerts_checked_at
-            ? `checked ${String(s.alerts_checked_at).replace("T", " ").replace("+00:00", " UTC")}`
-            : s.alerts_status === "unsupported"
-              ? "India only"
-              : "unavailable";
           const meta = document.createElement("div");
           meta.className = "nila-sub";
-          meta.textContent = `Forecast: ${s.forecast || "Open-Meteo (not government data)"} · Alerts: ${s.alerts || "NDMA SACHET"} (${timeText})`;
+          if (s.mode === "rain_check") {
+            const checkedText = s.checked_at
+              ? String(s.checked_at).replace("T", " ").replace("+00:00", " UTC")
+              : "";
+            if (s.lang === "ta") {
+              meta.textContent = `ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல)${checkedText ? ` · சரிபார்த்தது ${checkedText}` : ""}${s.rain_check_cached ? " · சேமித்த தரவு" : ""}`;
+            } else {
+              meta.textContent = `Source: ${s.forecast || "Open-Meteo (not government data)"}${checkedText ? ` · Checked ${checkedText}` : ""}${s.rain_check_cached ? " · cached" : ""}`;
+            }
+          } else {
+            const timeText = s.alerts_checked_at
+              ? `checked ${String(s.alerts_checked_at).replace("T", " ").replace("+00:00", " UTC")}`
+              : s.alerts_status === "unsupported"
+                ? "India only"
+                : "unavailable";
+            meta.textContent = `Forecast: ${s.forecast || "Open-Meteo (not government data)"} · Alerts: ${s.alerts || "NDMA SACHET"} (${timeText})`;
+          }
           msgWrap.appendChild(meta);
         }
         if (data.remaining != null && data.limit != null) {

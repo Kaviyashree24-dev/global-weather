@@ -6869,6 +6869,7 @@ body.page-map .mobile-more-item.is-active {
 
 .nila-msg p {
   margin: 0;
+  white-space: pre-line;
 }
 
 .nila-msg.is-bot {

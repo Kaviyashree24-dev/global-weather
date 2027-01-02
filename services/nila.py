@@ -43,7 +43,8 @@ SYSTEM_PROMPT = (
     "7. If the user asks about a different place name than `place` in the JSON, tell them politely that you only have live data for `place` right now and ask them to search the other city in the search bar — never guess weather for another place. "
     "8. If the user asks an unrelated non-weather question (math, news, coding, personal advice), politely say you are Nila, a weather assistant, and can only answer weather questions for the selected place. "
     "9. Reply in the exact language style the user wrote in: simple natural Tamil if they ask in Tamil, simple English if they ask in English, or a natural Tamil+English mix (Tanglish) if they mix both. "
-    "10. Keep answers clear, warm, concise, and practical (2 to 5 sentences max)."
+    "10. Keep answers clear, warm, concise, and practical (2 to 5 sentences max). "
+    "11. If `rain_check` is included in the JSON, list the places where `precipitation_mm` is above 0 along with each place's `local_check_time`. Always say 'among the cities I checked' (or 'among the nearby areas I checked' for nearby scope) — NEVER say 'everywhere'. If none have precipitation above 0, say so clearly. Credit Open-Meteo (not government data)."
 )
 
 
@@ -352,3 +353,365 @@ def synthesize_tamil_speech(text, max_chars=_TTS_MAX_CHARS):
         return None, None, "No internet connection to generate Tamil audio. Showing the text reply.", 502
     except (requests.RequestException, ValueError, KeyError, IndexError):
         return None, None, "Could not generate Tamil audio right now. Showing the text reply.", 502
+
+
+# ---------- "Where is it raining now" / "near me" intent & formatter ----------
+
+WEATHER_CODE_TA = {
+    0: "தெளிவான வானம்",
+    1: "பெரும்பாலும் தெளிவு",
+    2: "பகுதி மேகமூட்டம்",
+    3: "மேகமூட்டம்",
+    45: "பனிமூட்டம்",
+    48: "உறைபனி மூட்டம்",
+    51: "லேசான தூறல்",
+    53: "தூறல்",
+    55: "அதிக தூறல்",
+    56: "உறை தூறல்",
+    57: "அதிக உறை தூறல்",
+    61: "லேசான மழை",
+    63: "மழை",
+    65: "கனமழை",
+    66: "உறை மழை",
+    67: "கன உறை மழை",
+    71: "லேசான பனிப்பொழிவு",
+    73: "பனிப்பொழிவு",
+    75: "கன பனிப்பொழிவு",
+    77: "பனித் துகள்கள்",
+    80: "லேசான மழைத் தூறல்",
+    81: "மழைப் பொழிவு",
+    82: "கனமழைப் பொழிவு",
+    85: "லேசான பனி மழை",
+    86: "கன பனி மழை",
+    95: "இடி மின்னலுடன் மழை",
+    96: "ஆலங்கட்டி மழையுடன் இடி",
+    99: "கடுமையான இடி மின்னல் மழை",
+}
+
+DIRECTION_TA = {
+    "N": "வடக்கு",
+    "NE": "வடகிழக்கு",
+    "E": "கிழக்கு",
+    "SE": "தென்கிழக்கு",
+    "S": "தெற்கு",
+    "SW": "தென்மேற்கு",
+    "W": "மேற்கு",
+    "NW": "வடமேற்கு",
+}
+
+_TAMIL_RE = re.compile(r"[\u0B80-\u0BFF]")
+
+_PAST_OR_FUTURE_MARKERS = (
+    "tomorrow",
+    "yesterday",
+    "next week",
+    "this week",
+    "last week",
+    "forecast for",
+    "7 day",
+    "7-day",
+    "நாளை",
+    "நேற்று",
+    "அடுத்த வாரம்",
+    "இந்த வாரம்",
+    "நாளைய",
+)
+
+_NEARBY_MARKERS = (
+    "near me",
+    "nearby",
+    "around me",
+    "around here",
+    "close to me",
+    "near this place",
+    "near my location",
+    "nearby town",
+    "nearby city",
+    "nearby cities",
+    "nearby place",
+    "nearby area",
+    "என் அருகில்",
+    "எனக்கு அருகில்",
+    "என் பக்கத்தில்",
+    "அருகில்",
+    "அருகிலுள்ள",
+    "அருகாமையில்",
+    "சுற்றி",
+    "சுற்றியுள்ள",
+    "பக்கத்தில்",
+    "en arukil",
+    "en arugil",
+    "arugil",
+    "arukil",
+    "pakathula",
+    "pakathil",
+)
+
+_RAIN_WORD_RE = re.compile(
+    r"(rain|raining|rainfall|shower|showers|drizzle|precip|precipitation|mazhai|mazha|மழை|தூறல்|சாரல்)",
+    re.IGNORECASE,
+)
+
+_GLOBAL_RAIN_PHRASES = (
+    "where is it raining",
+    "where's it raining",
+    "wheres it raining",
+    "where is raining",
+    "where it is raining",
+    "where is rain",
+    "where does it rain",
+    "where rain is",
+    "which cities are raining",
+    "which city is raining",
+    "which places are raining",
+    "which place is raining",
+    "cities where it is raining",
+    "cities raining",
+    "places raining",
+    "raining anywhere",
+    "rain anywhere",
+    "where in india is it raining",
+    "where in the world is it raining",
+    "raining in india",
+    "raining right now",
+    "raining across",
+    "current rain cities",
+    "எங்கு மழை",
+    "எங்கே மழை",
+    "எங்கெல்லாம் மழை",
+    "எங்காவது மழை",
+    "எந்த நகரங்களில் மழை",
+    "எந்த நகரத்தில் மழை",
+    "எந்த ஊரில் மழை",
+    "எந்த ஊர்களில் மழை",
+    "எந்த இடங்களில் மழை",
+    "எந்த இடத்தில் மழை",
+    "மழை எங்கு",
+    "மழை எங்கே",
+    "மழை பெய்யும் நகரங்கள்",
+    "மழை பெய்யும் இடங்கள்",
+    "enga mazhai",
+    "engae mazhai",
+    "engellam mazhai",
+    "enga mazha",
+    "entha city",
+    "entha oor",
+    "entha idam",
+)
+
+_COMPOUND_OTHER_TOPICS = (
+    "uv",
+    "aqi",
+    "air quality",
+    "predict",
+    "model",
+    "wear",
+    "umbrella",
+    "clothes",
+    "drying",
+    "walk",
+    "travel",
+    "alert",
+    "warning",
+    "sachet",
+    "humidity",
+    "pressure",
+    "wind",
+    "குடை",
+    "உடை",
+    "துணி",
+    "நடை",
+    "பயணம்",
+    "எச்சரிக்கை",
+    "காற்றின் தரம்",
+    "ஈரப்பதம்",
+    "காற்று",
+)
+
+
+def detect_rain_check_intent(question):
+    """Detect whether the user is asking 'where is it raining now' or 'raining near me'.
+
+    Returns None if not a rain-check query, else a dict:
+        {"mode": "cities" | "nearby", "region_filter": "india" | "all", "lang": "en" | "ta", "is_compound": bool}
+    """
+    q_raw = (question or "").strip()
+    if not q_raw:
+        return None
+    q = q_raw.lower()
+
+    # Do not intercept past/future questions (let Gemini handle forecasts normally)
+    if any(m in q for m in _PAST_OR_FUTURE_MARKERS):
+        return None
+
+    has_rain = bool(_RAIN_WORD_RE.search(q))
+    if not has_rain:
+        return None
+
+    is_nearby = any(m in q for m in _NEARBY_MARKERS)
+    is_global = any(p in q for p in _GLOBAL_RAIN_PHRASES)
+
+    # Extra Tamil pattern: "எங்கு" / "எங்கே" / "எந்த" combined with "மழை"
+    if not is_global and any(w in q for w in ("எங்கு", "எங்கே", "எங்கெல்லாம்", "எங்காவது", "எந்த நகர", "எந்த ஊர்", "எந்த இட")):
+        is_global = True
+
+    if not (is_nearby or is_global):
+        return None
+
+    lang = "ta" if _TAMIL_RE.search(q_raw) else "en"
+    region_filter = "all"
+    if not is_nearby:
+        mentions_india = ("india" in q) or ("இந்தியா" in q) or ("இந்திய" in q)
+        mentions_world = ("world" in q) or ("global" in q) or ("உலக" in q)
+        if mentions_india and not mentions_world:
+            region_filter = "india"
+
+    is_compound = any(t in q for t in _COMPOUND_OTHER_TOPICS)
+    return {
+        "mode": "nearby" if is_nearby else "cities",
+        "region_filter": region_filter,
+        "lang": lang,
+        "is_compound": is_compound,
+    }
+
+
+def _fmt_mm(value):
+    if value is None:
+        return "0"
+    txt = f"{float(value):.2f}".rstrip("0").rstrip(".")
+    return txt or "0"
+
+
+def _fmt_coords_short(lat, lon):
+    ns = "N" if float(lat) >= 0 else "S"
+    ew = "E" if float(lon) >= 0 else "W"
+    return f"{abs(float(lat)):.2f}°{ns}, {abs(float(lon)):.2f}°{ew}"
+
+
+def format_rain_check_reply(data, intent, place_name=""):
+    """Build a strictly grounded EN or TA reply for a rain-check query.
+
+    Rules enforced by construction:
+    - Lists places where precipitation_mm > 0 with local check time.
+    - Uses 'among the cities I checked' / 'நான் சரிபார்த்த நகரங்களில்' (never 'everywhere').
+    - States clearly when none are raining.
+    - Credits Open-Meteo as a third-party forecast API (not government data).
+    """
+    lang = (intent or {}).get("lang", "en")
+    mode = (intent or {}).get("mode", "cities")
+    region_filter = (intent or {}).get("region_filter", "all")
+
+    all_items = list(data.get("cities") or [])
+    if mode == "cities" and region_filter == "india":
+        checked = [c for c in all_items if c.get("is_india")]
+    else:
+        checked = all_items
+
+    raining = sorted(
+        [c for c in checked if (c.get("precipitation_mm") or 0.0) > 0],
+        key=lambda x: (-(x.get("precipitation_mm") or 0.0), x.get("name") or x.get("distance_km") or 0),
+    )
+    total = len(checked)
+    checked_utc = (data.get("checked_at_utc") or "").replace("T", " ").replace("+00:00", " UTC")
+
+    if mode == "nearby":
+        target = place_name or ("தேர்ந்தெடுக்கப்பட்ட இடம்" if lang == "ta" else "the selected place")
+        ref_time = data.get("local_check_time") or checked_utc
+        if lang == "ta":
+            if not raining:
+                return (
+                    f"நான் {target} அருகில் சரிபார்த்த {total} பகுதிகளில் (சுமார் 55–70 கி.மீ.) "
+                    f"தற்போது 0 மி.மீ.-க்கு மேல் மழை பதிவாகவில்லை.\n"
+                    f"சரிபார்த்த நேரம்: {ref_time} · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல)."
+                )
+            place_word = "இடத்தில்" if len(raining) == 1 else "இடங்களில்"
+            lines = [
+                f"நான் {target} அருகில் சரிபார்த்த {total} பகுதிகளில் (சுமார் 55–70 கி.மீ.) "
+                f"தற்போது {len(raining)} {place_word} மழை (0 மி.மீ.-க்கு மேல்) பதிவாகியுள்ளது:"
+            ]
+            for p in raining:
+                d_ta = DIRECTION_TA.get(p.get("direction", ""), p.get("direction", ""))
+                dist = p.get("distance_km")
+                loc_label = (
+                    f"{p['name']} ({d_ta}, ~{dist} கி.மீ.)"
+                    if p.get("name")
+                    else f"{target} {d_ta} திசை (~{dist} கி.மீ., {_fmt_coords_short(p['latitude'], p['longitude'])})"
+                )
+                cond_ta = WEATHER_CODE_TA.get(p.get("weather_code"), p.get("condition") or "மழை")
+                t_str = p.get("local_check_time") or ref_time
+                lines.append(f"• {loc_label} — {_fmt_mm(p.get('precipitation_mm'))} மி.மீ. ({cond_ta}, உள்ளூர் நேரம் {t_str})")
+            lines.append("இது நான் சரிபார்த்த அருகிலுள்ள பகுதிகளின் தகவல் மட்டுமே · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல).")
+            return "\n".join(lines)
+
+        if not raining:
+            return (
+                f"Among the {total} nearby areas I checked around {target} (about 55–70 km away), "
+                f"none show precipitation above 0 mm right now.\n"
+                f"Checked at {ref_time} · Source: Open-Meteo (not government data)."
+            )
+        word = "area" if len(raining) == 1 else "areas"
+        verb = "shows" if len(raining) == 1 else "show"
+        lines = [
+            f"Among the {total} nearby areas I checked around {target} (about 55–70 km away), "
+            f"{len(raining)} {word} {verb} precipitation above 0 mm right now:"
+        ]
+        for p in raining:
+            direction = p.get("direction", "")
+            dist = p.get("distance_km")
+            loc_label = (
+                f"{p['name']} ({direction}, ~{dist} km)"
+                if p.get("name")
+                else f"{direction} of {target} (~{dist} km, {_fmt_coords_short(p['latitude'], p['longitude'])})"
+            )
+            t_str = p.get("local_check_time") or ref_time
+            cond = p.get("condition") or "Rain"
+            lines.append(f"• {loc_label} — {_fmt_mm(p.get('precipitation_mm'))} mm ({cond}, local time {t_str})")
+        lines.append("This covers only the nearby areas I checked · Source: Open-Meteo (not government data).")
+        return "\n".join(lines)
+
+    # Cities scope (India + World, or India subset when asked specifically)
+    if lang == "ta":
+        if region_filter == "india":
+            scope_text = f"நான் சரிபார்த்த {total} இந்திய நகரங்களில்"
+        else:
+            india_n = sum(1 for c in checked if c.get("is_india"))
+            world_n = total - india_n
+            scope_text = f"நான் சரிபார்த்த {total} நகரங்களில் (இந்தியாவில் {india_n}, உலகளவில் {world_n})"
+        if not raining:
+            return (
+                f"{scope_text} தற்போது 0 மி.மீ.-க்கு மேல் மழை பதிவாகவில்லை.\n"
+                f"சரிபார்த்த நேரம்: {checked_utc} · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல)."
+            )
+        city_word = "நகரத்தில்" if len(raining) == 1 else "நகரங்களில்"
+        lines = [f"{scope_text} தற்போது {len(raining)} {city_word} மழை (0 மி.மீ.-க்கு மேல்) பதிவாகியுள்ளது:"]
+        for c in raining:
+            c_name = c.get("ta_name") or c.get("name") or ""
+            cond_ta = WEATHER_CODE_TA.get(c.get("weather_code"), c.get("condition") or "மழை")
+            t_str = c.get("local_check_time") or checked_utc
+            lines.append(f"• {c_name} — {_fmt_mm(c.get('precipitation_mm'))} மி.மீ. ({cond_ta}, உள்ளூர் நேரம் {t_str})")
+        lines.append(f"சரிபார்த்த நேரம்: {checked_utc}. இது நான் சரிபார்த்த நகரங்களின் தகவல் மட்டுமே · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல).")
+        return "\n".join(lines)
+
+    if region_filter == "india":
+        scope_text = f"Among the {total} Indian cities I checked"
+    else:
+        india_n = sum(1 for c in checked if c.get("is_india"))
+        world_n = total - india_n
+        scope_text = f"Among the {total} cities I checked ({india_n} in India and {world_n} around the world)"
+
+    if not raining:
+        return (
+            f"{scope_text}, none show precipitation above 0 mm right now.\n"
+            f"Checked at {checked_utc} · Source: Open-Meteo (not government data)."
+        )
+    word = "city" if len(raining) == 1 else "cities"
+    verb = "shows" if len(raining) == 1 else "show"
+    lines = [f"{scope_text}, {len(raining)} {word} {verb} precipitation above 0 mm right now:"]
+    for c in raining:
+        city_label = f"{c['name']}, {c['country']}" if c.get("country") and c.get("country") != c.get("name") else c["name"]
+        t_str = c.get("local_check_time") or checked_utc
+        cond = c.get("condition") or "Rain"
+        lines.append(f"• {city_label} — {_fmt_mm(c.get('precipitation_mm'))} mm ({cond}, local time {t_str})")
+    lines.append(f"Checked at {checked_utc}. This covers only the cities I checked · Source: Open-Meteo (not government data).")
+    return "\n".join(lines)
+

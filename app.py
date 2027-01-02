@@ -22,6 +22,8 @@ from services.insights import (
 )
 from services.nila import (
     ask_nila,
+    detect_rain_check_intent,
+    format_rain_check_reply,
     get_active_tts_model,
     is_configured as is_nila_configured,
     synthesize_tamil_speech,
@@ -35,7 +37,9 @@ from services.notifications import (
 from services.open_meteo import (
     RainGridRateLimitError,
     fetch_daily_forecast,
+    fetch_global_rain_check,
     fetch_model_comparison,
+    fetch_nearby_rain_check,
     fetch_nearby_weather,
     fetch_past_weather,
     fetch_rain_grid,
@@ -662,22 +666,60 @@ def api_nila_chat():
     v_limit = int(config.NILA_VISITOR_DAILY_LIMIT)
     g_limit = int(config.NILA_GLOBAL_DAILY_LIMIT)
     v_used, g_used = database.get_nila_quota(visitor_key, today_utc)
+    v_rem_cur = max(0, v_limit - v_used)
+    g_rem_cur = max(0, g_limit - g_used)
 
-    if g_used >= g_limit:
-        return jsonify({
-            "error": "Nila has reached today's overall question limit to stay within the free API quota. Please try again tomorrow.",
-            "limit": v_limit,
-            "remaining": 0,
-            "global_remaining": 0,
-        }), 429
+    rain_intent = detect_rain_check_intent(question)
 
-    if v_used >= v_limit:
+    # Pure "where is it raining now" (fixed major cities list) uses 1 cached Open-Meteo request,
+    # never calls Gemini, and never burns Gemini quota.
+    if rain_intent and not rain_intent["is_compound"] and rain_intent["mode"] == "cities":
+        try:
+            rain_data = fetch_global_rain_check()
+        except requests.RequestException:
+            msg = (
+                "தற்போது Open-Meteo-விலிருந்து மழைத் தகவலைப் பெற முடியவில்லை. இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்."
+                if rain_intent["lang"] == "ta"
+                else "Could not check current precipitation from Open-Meteo right now. Please check your connection and try again."
+            )
+            return jsonify({"error": msg}), 502
+        reply = format_rain_check_reply(rain_data, rain_intent)
         return jsonify({
-            "error": f"You have used all {v_limit} Nila questions for today. Try again tomorrow.",
+            "reply": reply,
+            "sources": {
+                "mode": "rain_check",
+                "rain_check_scope": rain_intent["region_filter"],
+                "rain_check_cached": bool(rain_data.get("cached")),
+                "forecast": "Open-Meteo (not government data)",
+                "checked_at": rain_data.get("checked_at_utc"),
+                "lang": rain_intent["lang"],
+            },
             "limit": v_limit,
-            "remaining": 0,
-            "global_remaining": max(0, g_limit - g_used),
-        }), 429
+            "used": v_used,
+            "remaining": min(v_rem_cur, g_rem_cur),
+            "visitor_remaining": v_rem_cur,
+            "global_limit": g_limit,
+            "global_remaining": g_rem_cur,
+        })
+
+    # Enforce Gemini quota only when a query will call Gemini
+    is_pure_nearby_rain = bool(rain_intent and not rain_intent["is_compound"] and rain_intent["mode"] == "nearby")
+    if not is_pure_nearby_rain:
+        if g_used >= g_limit:
+            return jsonify({
+                "error": "Nila has reached today's overall question limit to stay within the free API quota. Please try again tomorrow.",
+                "limit": v_limit,
+                "remaining": 0,
+                "global_remaining": 0,
+            }), 429
+
+        if v_used >= v_limit:
+            return jsonify({
+                "error": f"You have used all {v_limit} Nila questions for today. Try again tomorrow.",
+                "limit": v_limit,
+                "remaining": 0,
+                "global_remaining": g_rem_cur,
+            }), 429
 
     # Validate supplied coordinates or resolve place_name honestly (never silently swap to Bengaluru)
     raw_lat = payload.get("latitude")
@@ -711,6 +753,36 @@ def api_nila_chat():
         place_name = config.DEFAULT_LOCATION["name"]
         region = config.DEFAULT_LOCATION.get("region", "")
         country = config.DEFAULT_LOCATION.get("country", "")
+
+    # Pure "near me" rain check uses 1 batched cached Open-Meteo call for 6 nearby points
+    if is_pure_nearby_rain:
+        try:
+            nearby_data = fetch_nearby_rain_check(lat, lon)
+        except requests.RequestException:
+            msg = (
+                f"{place_name} அருகிலுள்ள மழைத் தகவலை இப்போது Open-Meteo-விலிருந்து பெற முடியவில்லை. மீண்டும் முயற்சிக்கவும்."
+                if rain_intent["lang"] == "ta"
+                else f"Could not check current precipitation near {place_name} from Open-Meteo right now. Please try again."
+            )
+            return jsonify({"error": msg}), 502
+        reply = format_rain_check_reply(nearby_data, rain_intent, place_name=place_name)
+        return jsonify({
+            "reply": reply,
+            "sources": {
+                "mode": "rain_check",
+                "rain_check_scope": "nearby",
+                "rain_check_cached": bool(nearby_data.get("cached")),
+                "forecast": "Open-Meteo (not government data)",
+                "checked_at": nearby_data.get("checked_at_utc"),
+                "lang": rain_intent["lang"],
+            },
+            "limit": v_limit,
+            "used": v_used,
+            "remaining": min(v_rem_cur, g_rem_cur),
+            "visitor_remaining": v_rem_cur,
+            "global_limit": g_limit,
+            "global_remaining": g_rem_cur,
+        })
 
     # Fetch live Open-Meteo forecast (third-party forecast API, NOT government data)
     try:
@@ -794,6 +866,37 @@ def api_nila_chat():
         "next_24_hours": compact_hourly_24,
         "next_7_days": weather.get("daily") or [],
     }
+
+    if rain_intent and rain_intent["is_compound"]:
+        try:
+            rc = (
+                fetch_nearby_rain_check(lat, lon)
+                if rain_intent["mode"] == "nearby"
+                else fetch_global_rain_check()
+            )
+            forecast_context["rain_check"] = {
+                "scope": rc.get("scope"),
+                "source": "Open-Meteo (third-party forecast API, NOT government data)",
+                "checked_at_utc": rc.get("checked_at_utc"),
+                "total_checked": rc.get("total_checked"),
+                "raining_count": len(rc.get("raining") or []),
+                "raining": [
+                    {
+                        "name": p.get("name") or f"{p.get('direction')} of {place_name} (~{p.get('distance_km')} km)",
+                        "country": p.get("country"),
+                        "precipitation_mm": p.get("precipitation_mm"),
+                        "condition": p.get("condition"),
+                        "local_check_time": p.get("local_check_time"),
+                    }
+                    for p in (rc.get("raining") or [])[:12]
+                ],
+                "note": "Covers only the places checked in this list.",
+            }
+        except requests.RequestException:
+            forecast_context["rain_check"] = {
+                "status": "unavailable",
+                "message": "Could not fetch current precipitation check from Open-Meteo right now.",
+            }
 
     reply, err_msg, status = ask_nila(question, forecast_context)
     if err_msg:

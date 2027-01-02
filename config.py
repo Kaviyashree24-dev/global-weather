@@ -109,3 +109,35 @@ RAIN_GRID_ROWS = 4
 RAIN_GRID_COLS = 4
 RAIN_GRID_CACHE_SECONDS = 1200   # 20 minutes per quantized viewport
 RAIN_GRID_MAX_FETCHES_PER_MIN = 8
+
+# Fixed major cities list for Nila's "where is it raining now" check (1 cached Open-Meteo request)
+RAIN_CHECK_CACHE_SECONDS = 600   # 10 minutes
+RAIN_CHECK_CITIES = [
+    # India (12)
+    {"name": "Chennai", "ta_name": "சென்னை", "region": "Tamil Nadu", "country": "India", "latitude": 13.0827, "longitude": 80.2707},
+    {"name": "Coimbatore", "ta_name": "கோயம்புத்தூர்", "region": "Tamil Nadu", "country": "India", "latitude": 11.0168, "longitude": 76.9558},
+    {"name": "Madurai", "ta_name": "மதுரை", "region": "Tamil Nadu", "country": "India", "latitude": 9.9252, "longitude": 78.1198},
+    {"name": "Bengaluru", "ta_name": "பெங்களூரு", "region": "Karnataka", "country": "India", "latitude": 12.9716, "longitude": 77.5946},
+    {"name": "Hyderabad", "ta_name": "ஹைதராபாத்", "region": "Telangana", "country": "India", "latitude": 17.3850, "longitude": 78.4867},
+    {"name": "Kochi", "ta_name": "கொச்சி", "region": "Kerala", "country": "India", "latitude": 9.9312, "longitude": 76.2673},
+    {"name": "Mumbai", "ta_name": "மும்பை", "region": "Maharashtra", "country": "India", "latitude": 19.0760, "longitude": 72.8777},
+    {"name": "Pune", "ta_name": "புனே", "region": "Maharashtra", "country": "India", "latitude": 18.5204, "longitude": 73.8567},
+    {"name": "Ahmedabad", "ta_name": "அகமதாபாத்", "region": "Gujarat", "country": "India", "latitude": 23.0225, "longitude": 72.5714},
+    {"name": "New Delhi", "ta_name": "புது டெல்லி", "region": "Delhi", "country": "India", "latitude": 28.6139, "longitude": 77.2090},
+    {"name": "Kolkata", "ta_name": "கொல்கத்தா", "region": "West Bengal", "country": "India", "latitude": 22.5726, "longitude": 88.3639},
+    {"name": "Guwahati", "ta_name": "கவுகாத்தி", "region": "Assam", "country": "India", "latitude": 26.1445, "longitude": 91.7362},
+    # World (12)
+    {"name": "London", "ta_name": "லண்டன்", "region": "England", "country": "United Kingdom", "latitude": 51.5074, "longitude": -0.1278},
+    {"name": "Paris", "ta_name": "பாரிஸ்", "region": "Île-de-France", "country": "France", "latitude": 48.8566, "longitude": 2.3522},
+    {"name": "New York", "ta_name": "நியூயார்க்", "region": "New York", "country": "United States", "latitude": 40.7128, "longitude": -74.0060},
+    {"name": "San Francisco", "ta_name": "சான் பிரான்சிஸ்கோ", "region": "California", "country": "United States", "latitude": 37.7749, "longitude": -122.4194},
+    {"name": "Toronto", "ta_name": "டொராண்டோ", "region": "Ontario", "country": "Canada", "latitude": 43.6532, "longitude": -79.3832},
+    {"name": "São Paulo", "ta_name": "சாவோ பாலோ", "region": "São Paulo", "country": "Brazil", "latitude": -23.5505, "longitude": -46.6333},
+    {"name": "Tokyo", "ta_name": "டோக்கியோ", "region": "Tokyo", "country": "Japan", "latitude": 35.6762, "longitude": 139.6503},
+    {"name": "Singapore", "ta_name": "சிங்கப்பூர்", "region": "Singapore", "country": "Singapore", "latitude": 1.3521, "longitude": 103.8198},
+    {"name": "Bangkok", "ta_name": "பாங்காக்", "region": "Bangkok", "country": "Thailand", "latitude": 13.7563, "longitude": 100.5018},
+    {"name": "Dubai", "ta_name": "துபாய்", "region": "Dubai", "country": "United Arab Emirates", "latitude": 25.2048, "longitude": 55.2708},
+    {"name": "Sydney", "ta_name": "சிட்னி", "region": "New South Wales", "country": "Australia", "latitude": -33.8688, "longitude": 151.2093},
+    {"name": "Cape Town", "ta_name": "கேப் டவுன்", "region": "Western Cape", "country": "South Africa", "latitude": -33.9249, "longitude": 18.4241},
+]
+

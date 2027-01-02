@@ -851,4 +851,211 @@ def fetch_rain_grid(south, west, north, east, rows=None, cols=None):
     return {**result, "cached": False}
 
 
+# ---------- Current precipitation check (fixed cities + nearby towns for Nila) ----------
 
+def _haversine_km(lat1, lon1, lat2, lon2):
+    """Great-circle distance in km between two latitude/longitude points."""
+    r = 6371.0
+    p1 = math.radians(float(lat1))
+    p2 = math.radians(float(lat2))
+    dp = math.radians(float(lat2) - float(lat1))
+    dl = math.radians(float(lon2) - float(lon1))
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return round(2 * r * math.asin(min(1.0, math.sqrt(a))))
+
+
+def _format_local_check_time(time_str, tz_abbr=""):
+    """Format Open-Meteo ISO local timestamp like '2027-01-02T13:30' -> '13:30 GMT+8'."""
+    t_str = str(time_str or "")
+    hhmm = t_str[11:16] if len(t_str) >= 16 else ""
+    tz = str(tz_abbr or "").strip()
+    if hhmm and tz:
+        return f"{hhmm} {tz}"
+    return hhmm or tz
+
+
+def fetch_global_rain_check():
+    """Fetch current precipitation for config.RAIN_CHECK_CITIES in ONE cached Open-Meteo request."""
+    ttl = int(getattr(config, "RAIN_CHECK_CACHE_SECONDS", 600))
+    cache_key = ("rain_check_cities",)
+    cached = get_cached(cache_key)
+    if cached is not None:
+        return {**cached, "cached": True}
+
+    city_list = list(getattr(config, "RAIN_CHECK_CITIES", []))
+    if not city_list:
+        return {
+            "scope": "cities",
+            "source": "Open-Meteo",
+            "checked_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "total_checked": 0,
+            "india_checked": 0,
+            "world_checked": 0,
+            "cities": [],
+            "raining": [],
+            "cached": False,
+        }
+
+    lats = ",".join(str(c["latitude"]) for c in city_list)
+    lons = ",".join(str(c["longitude"]) for c in city_list)
+    resp = requests.get(
+        config.FORECAST_URL,
+        params={
+            "latitude": lats,
+            "longitude": lons,
+            "current": "precipitation,weather_code,temperature_2m,is_day",
+            "timezone": "auto",
+        },
+        timeout=config.REQUEST_TIMEOUT,
+    )
+    resp.raise_for_status()
+    raw = resp.json()
+    items = raw if isinstance(raw, list) else [raw]
+
+    cities = []
+    for meta, entry in zip(city_list, items):
+        cur = entry.get("current") or {}
+        precip_raw = cur.get("precipitation")
+        precip_mm = round(float(precip_raw), 2) if precip_raw is not None else None
+        wcode = cur.get("weather_code")
+        label, icon = describe_code(wcode, cur.get("is_day", 1))
+        local_time = cur.get("time") or ""
+        tz_abbr = entry.get("timezone_abbreviation") or ""
+        cities.append({
+            "name": meta["name"],
+            "ta_name": meta.get("ta_name") or meta["name"],
+            "region": meta.get("region", ""),
+            "country": meta.get("country", ""),
+            "is_india": meta.get("country") == "India",
+            "latitude": meta["latitude"],
+            "longitude": meta["longitude"],
+            "precipitation_mm": precip_mm,
+            "is_raining": bool(precip_mm is not None and precip_mm > 0),
+            "weather_code": wcode,
+            "condition": label,
+            "icon": icon,
+            "temp_c": _round_or_none(cur.get("temperature_2m"), 1),
+            "local_time": local_time,
+            "timezone": entry.get("timezone") or "",
+            "timezone_abbreviation": tz_abbr,
+            "local_check_time": _format_local_check_time(local_time, tz_abbr),
+        })
+
+    raining = sorted(
+        [c for c in cities if c["is_raining"]],
+        key=lambda x: (-(x["precipitation_mm"] or 0.0), x["name"]),
+    )
+    india_checked = sum(1 for c in cities if c["is_india"])
+    result = {
+        "scope": "cities",
+        "source": "Open-Meteo",
+        "checked_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "total_checked": len(cities),
+        "india_checked": india_checked,
+        "world_checked": len(cities) - india_checked,
+        "cities": cities,
+        "raining": raining,
+    }
+    set_cached(cache_key, result, ttl)
+    return {**result, "cached": False}
+
+
+def fetch_nearby_rain_check(lat, lon):
+    """Check current precipitation for 6 nearby points around (lat, lon) in ONE batched Open-Meteo call.
+
+    Uses cached/rate-limited Nominatim reverse geocoding only for up to the top 3 raining points
+    (zero geocoding calls when none are raining) so nearby town names stay fast and policy-compliant.
+    """
+    ttl = int(getattr(config, "RAIN_CHECK_CACHE_SECONDS", 600))
+    r_lat = round(float(lat), 1)
+    r_lon = round(float(lon), 1)
+    cache_key = ("rain_check_nearby", r_lat, r_lon)
+    cached = get_cached(cache_key)
+    if cached is not None:
+        return {**cached, "cached": True}
+
+    points = []
+    for direction, dlat, dlon in _NEARBY_OFFSETS:
+        plat = max(-85.0, min(85.0, round(float(lat) + dlat, 3)))
+        plon = round(float(lon) + dlon, 3)
+        if plon > 180:
+            plon -= 360
+        if plon < -180:
+            plon += 360
+        dist_km = _haversine_km(lat, lon, plat, plon)
+        points.append((direction, plat, plon, dist_km))
+
+    lats = ",".join(str(p[1]) for p in points)
+    lons = ",".join(str(p[2]) for p in points)
+    resp = requests.get(
+        config.FORECAST_URL,
+        params={
+            "latitude": lats,
+            "longitude": lons,
+            "current": "precipitation,weather_code,temperature_2m,is_day",
+            "timezone": "auto",
+        },
+        timeout=config.REQUEST_TIMEOUT,
+    )
+    resp.raise_for_status()
+    raw = resp.json()
+    items = raw if isinstance(raw, list) else [raw]
+
+    places = []
+    for (direction, plat, plon, dist_km), entry in zip(points, items):
+        cur = entry.get("current") or {}
+        precip_raw = cur.get("precipitation")
+        precip_mm = round(float(precip_raw), 2) if precip_raw is not None else None
+        wcode = cur.get("weather_code")
+        label, icon = describe_code(wcode, cur.get("is_day", 1))
+        local_time = cur.get("time") or ""
+        tz_abbr = entry.get("timezone_abbreviation") or ""
+        places.append({
+            "name": "",
+            "direction": direction,
+            "distance_km": dist_km,
+            "latitude": plat,
+            "longitude": plon,
+            "precipitation_mm": precip_mm,
+            "is_raining": bool(precip_mm is not None and precip_mm > 0),
+            "weather_code": wcode,
+            "condition": label,
+            "icon": icon,
+            "temp_c": _round_or_none(cur.get("temperature_2m"), 1),
+            "local_time": local_time,
+            "timezone": entry.get("timezone") or "",
+            "timezone_abbreviation": tz_abbr,
+            "local_check_time": _format_local_check_time(local_time, tz_abbr),
+        })
+
+    raining = sorted(
+        [p for p in places if p["is_raining"]],
+        key=lambda x: (-(x["precipitation_mm"] or 0.0), x["distance_km"]),
+    )
+
+    # Reverse-geocode only raining points (top 3 uncached + any already cached) to respect Nominatim 1 req/sec
+    uncached_lookups = 0
+    for p in raining:
+        rev_key = ("reverse_geocode", round(p["latitude"], 2), round(p["longitude"], 2))
+        cached_rev = get_cached(rev_key)
+        if cached_rev is not None:
+            p["name"] = cached_rev.get("name") or ""
+            continue
+        if uncached_lookups < 3:
+            uncached_lookups += 1
+            rev = reverse_geocode(p["latitude"], p["longitude"])
+            if rev and rev.get("name"):
+                p["name"] = rev["name"]
+
+    ref_check_time = places[0]["local_check_time"] if places else ""
+    result = {
+        "scope": "nearby",
+        "source": "Open-Meteo",
+        "checked_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "local_check_time": ref_check_time,
+        "total_checked": len(places),
+        "cities": places,
+        "raining": raining,
+    }
+    set_cached(cache_key, result, ttl)
+    return {**result, "cached": False}
