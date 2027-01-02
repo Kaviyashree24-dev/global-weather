@@ -6,8 +6,9 @@ import hashlib
 import json
 import os
 import secrets
+import threading
 
-from flask import Flask, jsonify, render_template, request, send_from_directory, session
+from flask import Flask, Response, jsonify, render_template, request, send_from_directory, session
 import requests
 
 import config
@@ -19,7 +20,12 @@ from services.insights import (
     build_plain_summary,
     build_suggestions,
 )
-from services.nila import ask_nila, is_configured as is_nila_configured
+from services.nila import (
+    ask_nila,
+    get_active_tts_model,
+    is_configured as is_nila_configured,
+    synthesize_tamil_speech,
+)
 from services.notifications import (
     get_or_create_vapid_keys,
     run_rain_alert_check,
@@ -630,6 +636,8 @@ def api_nila_status():
     g_rem = max(0, g_limit - g_used)
     return jsonify({
         "configured": is_nila_configured(),
+        "tts_configured": is_nila_configured(),
+        "tts_model": get_active_tts_model(),
         "limit": v_limit,
         "used": v_used,
         "remaining": min(v_rem, g_rem),
@@ -815,6 +823,51 @@ def api_nila_chat():
         "global_limit": g_limit,
         "global_remaining": g_rem,
     })
+
+
+_TTS_USAGE_LOCK = threading.Lock()
+_TTS_USAGE = {}  # (visitor_key, day_utc) -> count
+
+
+@app.route("/api/nila/tts", methods=["POST"])
+def api_nila_tts():
+    payload = request.get_json(silent=True) or {}
+    text = (payload.get("text") or "").strip()
+    if not text:
+        return jsonify({"error": "No text provided to read aloud."}), 400
+    if len(text) > int(config.NILA_TTS_MAX_CHARS):
+        return jsonify({"error": f"Keep text under {config.NILA_TTS_MAX_CHARS} characters for speech."}), 400
+
+    visitor_key = _get_visitor_key()
+    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    tts_limit = int(config.NILA_TTS_DAILY_LIMIT)
+    with _TTS_USAGE_LOCK:
+        # Prune older UTC days lazily
+        stale = [k for k in _TTS_USAGE if k[1] != today_utc]
+        for k in stale:
+            _TTS_USAGE.pop(k, None)
+        used = _TTS_USAGE.get((visitor_key, today_utc), 0)
+        if used >= tts_limit:
+            return jsonify({"error": "Daily Tamil voice limit reached. Showing the text reply."}), 429
+
+    audio_bytes, mime_type, err_msg, status = synthesize_tamil_speech(
+        text, max_chars=int(config.NILA_TTS_MAX_CHARS)
+    )
+    if err_msg or not audio_bytes:
+        return jsonify({"error": err_msg or "Could not generate Tamil audio right now."}), status
+
+    with _TTS_USAGE_LOCK:
+        _TTS_USAGE[(visitor_key, today_utc)] = _TTS_USAGE.get((visitor_key, today_utc), 0) + 1
+
+    return Response(
+        audio_bytes,
+        status=200,
+        mimetype=mime_type or "audio/wav",
+        headers={
+            "Cache-Control": "private, max-age=1800",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.route("/api/language", methods=["POST"])

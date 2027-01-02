@@ -516,6 +516,9 @@
     "thinking": "Nila is checking the forecast...",
     "read_aloud": "Read aloud",
     "stop_voice": "Stop voice",
+    "generating_audio": "Preparing Tamil voice...",
+    "stop_audio": "Stop",
+    "tts_unavailable": "Tamil audio could not be played right now — showing the text reply.",
     "close": "Close"
   }
 }

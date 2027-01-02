@@ -101,6 +101,8 @@ TRACKER_RUN_MINUTE_UTC = 15
 # Enforces both a per-visitor UTC day cap and an overall app UTC day cap.
 NILA_VISITOR_DAILY_LIMIT = int(os.environ.get("NILA_VISITOR_DAILY_LIMIT", "10"))
 NILA_GLOBAL_DAILY_LIMIT = int(os.environ.get("NILA_GLOBAL_DAILY_LIMIT", "150"))
+NILA_TTS_DAILY_LIMIT = int(os.environ.get("NILA_TTS_DAILY_LIMIT", "20"))
+NILA_TTS_MAX_CHARS = 1200
 
 # Map forecast rain grid (batched single Open-Meteo call, heavily cached for free-tier limits)
 RAIN_GRID_ROWS = 4

@@ -64,18 +64,121 @@
     return /[\u0B80-\u0BFF]/.test(text || "");
   }
 
-  function speakText(text) {
-    if (!("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const targetLang = detectTamilText(text) ? "ta-IN" : voiceLang;
-    const voices = window.speechSynthesis.getVoices() || [];
-    const hasMatching = voices.some((v) => (v.lang || "").toLowerCase().startsWith(targetLang.slice(0, 2).toLowerCase()));
+  let currentAudio = null;
+  let currentAudioUrl = null;
+  let currentAudioBtn = null;
 
-    if (targetLang === "ta-IN" && !hasMatching) {
-      if (voiceNoteEl) {
-        voiceNoteEl.textContent = tr("nila.no_tamil_voice");
-        voiceNoteEl.hidden = false;
+  function setReadBtnLabel(btn, text) {
+    if (!btn) return;
+    const span = btn.querySelector("span:last-child");
+    if (span) span.textContent = text;
+  }
+
+  function stopPlayback() {
+    if ("speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_err) {}
+    }
+    if (currentAudio) {
+      try {
+        currentAudio.pause();
+        currentAudio.src = "";
+      } catch (_err) {}
+      currentAudio = null;
+    }
+    if (currentAudioUrl) {
+      try {
+        URL.revokeObjectURL(currentAudioUrl);
+      } catch (_err) {}
+      currentAudioUrl = null;
+    }
+    if (currentAudioBtn) {
+      currentAudioBtn.disabled = false;
+      currentAudioBtn.classList.remove("is-playing");
+      setReadBtnLabel(currentAudioBtn, tr("nila.read_aloud"));
+      currentAudioBtn = null;
+    }
+  }
+
+  function showVoiceNote(message) {
+    if (!voiceNoteEl) return;
+    voiceNoteEl.textContent = message;
+    voiceNoteEl.hidden = false;
+  }
+
+  async function playServerTamilTts(text, btn) {
+    if (voiceNoteEl) voiceNoteEl.hidden = true;
+    if (btn) {
+      btn.disabled = true;
+      setReadBtnLabel(btn, tr("nila.generating_audio"));
+      currentAudioBtn = btn;
+    }
+    try {
+      const resp = await apiFetch("/api/nila/tts", {
+        method: "POST",
+        body: { text },
+      });
+      if (!resp.ok) {
+        let errText = tr("nila.tts_unavailable");
+        try {
+          const data = await resp.json();
+          if (data && data.error) errText = data.error;
+        } catch (_err) {}
+        stopPlayback();
+        showVoiceNote(errText);
+        return;
       }
+
+      const blob = await resp.blob();
+      if (!blob || !blob.size) {
+        stopPlayback();
+        showVoiceNote(tr("nila.tts_unavailable"));
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      currentAudio = audio;
+      currentAudioUrl = url;
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.add("is-playing");
+        setReadBtnLabel(btn, tr("nila.stop_audio"));
+        currentAudioBtn = btn;
+      }
+      audio.onended = () => stopPlayback();
+      audio.onerror = () => {
+        stopPlayback();
+        showVoiceNote(tr("nila.tts_unavailable"));
+      };
+      await audio.play();
+    } catch (_err) {
+      stopPlayback();
+      showVoiceNote(tr("nila.tts_unavailable"));
+    }
+  }
+
+  function speakText(text, btn) {
+    const wasSameBtn = btn && currentAudioBtn === btn;
+    stopPlayback();
+    if (wasSameBtn) return;
+
+    const isTamil = detectTamilText(text);
+    const targetLang = isTamil ? "ta-IN" : voiceLang;
+    const voices = "speechSynthesis" in window ? (window.speechSynthesis.getVoices() || []) : [];
+    const hasMatching = voices.some((v) =>
+      (v.lang || "").toLowerCase().startsWith(targetLang.slice(0, 2).toLowerCase())
+    );
+
+    // When the device has no Tamil voice, generate Tamil speech server-side on tap only
+    if (targetLang === "ta-IN" && !hasMatching) {
+      playServerTamilTts(text, btn);
+      return;
+    }
+
+    if (!("speechSynthesis" in window)) {
+      showVoiceNote(tr("nila.tts_unavailable"));
       return;
     }
 
@@ -85,6 +188,13 @@
     const exactVoice = voices.find((v) => (v.lang || "").toLowerCase() === targetLang.toLowerCase())
       || voices.find((v) => (v.lang || "").toLowerCase().startsWith(targetLang.slice(0, 2).toLowerCase()));
     if (exactVoice) utter.voice = exactVoice;
+    if (btn) {
+      currentAudioBtn = btn;
+      btn.classList.add("is-playing");
+      setReadBtnLabel(btn, tr("nila.stop_audio"));
+      utter.onend = () => stopPlayback();
+      utter.onerror = () => stopPlayback();
+    }
     window.speechSynthesis.speak(utter);
   }
 
@@ -95,12 +205,12 @@
     p.textContent = text;
     wrap.appendChild(p);
 
-    if (allowSpeak && "speechSynthesis" in window) {
+    if (allowSpeak) {
       const readBtn = document.createElement("button");
       readBtn.type = "button";
       readBtn.className = "nila-read-btn";
       readBtn.innerHTML = `${iconSvg("volume", "icon-sm")}<span>${escapeHtml(tr("nila.read_aloud"))}</span>`;
-      readBtn.addEventListener("click", () => speakText(text));
+      readBtn.addEventListener("click", () => speakText(text, readBtn));
       wrap.appendChild(readBtn);
     }
 
@@ -121,7 +231,7 @@
   function closeDrawer() {
     drawer.hidden = true;
     fab.setAttribute("aria-expanded", "false");
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    stopPlayback();
     if (recognition && isListening) {
       try {
         recognition.stop();
