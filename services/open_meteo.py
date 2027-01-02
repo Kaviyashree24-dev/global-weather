@@ -864,14 +864,75 @@ def _haversine_km(lat1, lon1, lat2, lon2):
     return round(2 * r * math.asin(min(1.0, math.sqrt(a))))
 
 
-def _format_local_check_time(time_str, tz_abbr=""):
-    """Format Open-Meteo ISO local timestamp like '2027-01-02T13:30' -> '13:30 GMT+8'."""
-    t_str = str(time_str or "")
+_FRIENDLY_TZ_ABBR = {
+    "Asia/Kolkata": "IST",
+    "Asia/Calcutta": "IST",
+    "Asia/Singapore": "SGT",
+    "Asia/Tokyo": "JST",
+    "Asia/Bangkok": "ICT",
+    "Asia/Jakarta": "WIB",
+    "Asia/Dubai": "GST",
+    "Asia/Kuala_Lumpur": "MYT",
+    "Africa/Johannesburg": "SAST",
+    "America/Sao_Paulo": "BRT",
+}
+
+
+def _friendly_tz_label(dt_aware, tz_abbr="", tz_name=""):
+    """Return friendly abbreviation like 'IST', 'SGT', 'GMT', 'EST', 'EDT'."""
+    tz_key = str(tz_name or "").strip()
+    if tz_key in _FRIENDLY_TZ_ABBR:
+        return _FRIENDLY_TZ_ABBR[tz_key]
+    if dt_aware is not None:
+        native = (dt_aware.tzname() or "").strip()
+        if native and not native.startswith(("+", "-")):
+            return native
+    abbr = str(tz_abbr or "").strip()
+    if abbr == "GMT+5:30":
+        return "IST"
+    if abbr == "GMT+8" and "Singapore" in tz_key:
+        return "SGT"
+    return abbr
+
+
+def _format_local_check_time(time_str, tz_abbr="", tz_name=""):
+    """Format Open-Meteo ISO local timestamp like '2027-01-02T11:15' -> '11:15 AM IST'."""
+    t_str = str(time_str or "").strip()
+    if len(t_str) >= 16:
+        try:
+            naive = datetime.strptime(t_str[:16], "%Y-%m-%dT%H:%M")
+            dt_aware = None
+            if tz_name:
+                try:
+                    from zoneinfo import ZoneInfo
+                    dt_aware = naive.replace(tzinfo=ZoneInfo(tz_name))
+                except Exception:
+                    dt_aware = None
+            hour12 = naive.hour % 12 or 12
+            ampm = "AM" if naive.hour < 12 else "PM"
+            tz_label = _friendly_tz_label(dt_aware, tz_abbr=tz_abbr, tz_name=tz_name)
+            time_12 = f"{hour12}:{naive.minute:02d} {ampm}"
+            return f"{time_12} {tz_label}".strip()
+        except ValueError:
+            pass
     hhmm = t_str[11:16] if len(t_str) >= 16 else ""
     tz = str(tz_abbr or "").strip()
     if hhmm and tz:
         return f"{hhmm} {tz}"
     return hhmm or tz
+
+
+def format_now_in_tz(tz_name="Asia/Kolkata"):
+    """Format current wall time in the given IANA timezone, e.g. '11:22 AM IST'."""
+    try:
+        from zoneinfo import ZoneInfo
+        dt_now = datetime.now(ZoneInfo(tz_name))
+        hour12 = dt_now.hour % 12 or 12
+        ampm = "AM" if dt_now.hour < 12 else "PM"
+        tz_label = _friendly_tz_label(dt_now, tz_name=tz_name)
+        return f"{hour12}:{dt_now.minute:02d} {ampm} {tz_label}".strip()
+    except Exception:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
 def fetch_global_rain_check():
@@ -888,6 +949,7 @@ def fetch_global_rain_check():
             "scope": "cities",
             "source": "Open-Meteo",
             "checked_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "checked_at_ist": format_now_in_tz("Asia/Kolkata"),
             "total_checked": 0,
             "india_checked": 0,
             "world_checked": 0,
@@ -920,6 +982,7 @@ def fetch_global_rain_check():
         wcode = cur.get("weather_code")
         label, icon = describe_code(wcode, cur.get("is_day", 1))
         local_time = cur.get("time") or ""
+        tz_name = entry.get("timezone") or ""
         tz_abbr = entry.get("timezone_abbreviation") or ""
         cities.append({
             "name": meta["name"],
@@ -936,9 +999,9 @@ def fetch_global_rain_check():
             "icon": icon,
             "temp_c": _round_or_none(cur.get("temperature_2m"), 1),
             "local_time": local_time,
-            "timezone": entry.get("timezone") or "",
+            "timezone": tz_name,
             "timezone_abbreviation": tz_abbr,
-            "local_check_time": _format_local_check_time(local_time, tz_abbr),
+            "local_check_time": _format_local_check_time(local_time, tz_abbr, tz_name),
         })
 
     raining = sorted(
@@ -950,10 +1013,84 @@ def fetch_global_rain_check():
         "scope": "cities",
         "source": "Open-Meteo",
         "checked_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "checked_at_ist": format_now_in_tz("Asia/Kolkata"),
         "total_checked": len(cities),
         "india_checked": india_checked,
         "world_checked": len(cities) - india_checked,
         "cities": cities,
+        "raining": raining,
+    }
+    set_cached(cache_key, result, ttl)
+    return {**result, "cached": False}
+
+
+def fetch_tamil_nadu_rain_check():
+    """Fetch current precipitation for all 38 Tamil Nadu district HQs in ONE cached Open-Meteo request."""
+    ttl = int(getattr(config, "RAIN_CHECK_CACHE_SECONDS", 600))
+    cache_key = ("rain_check_tn",)
+    cached = get_cached(cache_key)
+    if cached is not None:
+        return {**cached, "cached": True}
+
+    hq_list = list(getattr(config, "TAMIL_NADU_DISTRICT_HQS", []))
+    lats = ",".join(str(c["latitude"]) for c in hq_list)
+    lons = ",".join(str(c["longitude"]) for c in hq_list)
+    resp = requests.get(
+        config.FORECAST_URL,
+        params={
+            "latitude": lats,
+            "longitude": lons,
+            "current": "precipitation,weather_code,temperature_2m,is_day",
+            "timezone": "Asia/Kolkata",
+        },
+        timeout=config.REQUEST_TIMEOUT,
+    )
+    resp.raise_for_status()
+    raw = resp.json()
+    items = raw if isinstance(raw, list) else [raw]
+
+    places = []
+    for meta, entry in zip(hq_list, items):
+        cur = entry.get("current") or {}
+        precip_raw = cur.get("precipitation")
+        precip_mm = round(float(precip_raw), 2) if precip_raw is not None else None
+        wcode = cur.get("weather_code")
+        label, icon = describe_code(wcode, cur.get("is_day", 1))
+        local_time = cur.get("time") or ""
+        tz_name = entry.get("timezone") or "Asia/Kolkata"
+        tz_abbr = entry.get("timezone_abbreviation") or "GMT+5:30"
+        places.append({
+            "name": meta["name"],
+            "district": meta.get("district", meta["name"]),
+            "ta_name": meta.get("ta_name") or meta["name"],
+            "region": "Tamil Nadu",
+            "country": "India",
+            "is_india": True,
+            "latitude": meta["latitude"],
+            "longitude": meta["longitude"],
+            "precipitation_mm": precip_mm,
+            "is_raining": bool(precip_mm is not None and precip_mm > 0),
+            "weather_code": wcode,
+            "condition": label,
+            "icon": icon,
+            "temp_c": _round_or_none(cur.get("temperature_2m"), 1),
+            "local_time": local_time,
+            "timezone": tz_name,
+            "timezone_abbreviation": tz_abbr,
+            "local_check_time": _format_local_check_time(local_time, tz_abbr, tz_name),
+        })
+
+    raining = sorted(
+        [c for c in places if c["is_raining"]],
+        key=lambda x: (-(x["precipitation_mm"] or 0.0), x["name"]),
+    )
+    result = {
+        "scope": "tamil_nadu",
+        "source": "Open-Meteo",
+        "checked_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "checked_at_ist": format_now_in_tz("Asia/Kolkata"),
+        "total_checked": len(places),
+        "cities": places,
         "raining": raining,
     }
     set_cached(cache_key, result, ttl)
@@ -1009,6 +1146,7 @@ def fetch_nearby_rain_check(lat, lon):
         wcode = cur.get("weather_code")
         label, icon = describe_code(wcode, cur.get("is_day", 1))
         local_time = cur.get("time") or ""
+        tz_name = entry.get("timezone") or ""
         tz_abbr = entry.get("timezone_abbreviation") or ""
         places.append({
             "name": "",
@@ -1023,9 +1161,9 @@ def fetch_nearby_rain_check(lat, lon):
             "icon": icon,
             "temp_c": _round_or_none(cur.get("temperature_2m"), 1),
             "local_time": local_time,
-            "timezone": entry.get("timezone") or "",
+            "timezone": tz_name,
             "timezone_abbreviation": tz_abbr,
-            "local_check_time": _format_local_check_time(local_time, tz_abbr),
+            "local_check_time": _format_local_check_time(local_time, tz_abbr, tz_name),
         })
 
     raining = sorted(
@@ -1048,10 +1186,12 @@ def fetch_nearby_rain_check(lat, lon):
                 p["name"] = rev["name"]
 
     ref_check_time = places[0]["local_check_time"] if places else ""
+    ref_tz = places[0]["timezone"] if places else ""
     result = {
         "scope": "nearby",
         "source": "Open-Meteo",
         "checked_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "checked_at_local": format_now_in_tz(ref_tz) if ref_tz else ref_check_time,
         "local_check_time": ref_check_time,
         "total_checked": len(places),
         "cities": places,

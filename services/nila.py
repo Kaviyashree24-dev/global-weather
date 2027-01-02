@@ -44,7 +44,7 @@ SYSTEM_PROMPT = (
     "8. If the user asks an unrelated non-weather question (math, news, coding, personal advice), politely say you are Nila, a weather assistant, and can only answer weather questions for the selected place. "
     "9. Reply in the exact language style the user wrote in: simple natural Tamil if they ask in Tamil, simple English if they ask in English, or a natural Tamil+English mix (Tanglish) if they mix both. "
     "10. Keep answers clear, warm, concise, and practical (2 to 5 sentences max). "
-    "11. If `rain_check` is included in the JSON, list the places where `precipitation_mm` is above 0 along with each place's `local_check_time`. Always say 'among the cities I checked' (or 'among the nearby areas I checked' for nearby scope) — NEVER say 'everywhere'. If none have precipitation above 0, say so clearly. Credit Open-Meteo (not government data)."
+    "11. If `rain_check` is included in the JSON, list the places where `precipitation_mm` is above 0 along with each place's `local_check_time`. Use the exact scope phrase ('Among the Tamil Nadu places I checked', 'Among the Indian cities I checked', 'Among the cities I checked', or 'Among the nearby areas I checked') — NEVER say 'everywhere' or show other countries for an unsupported region. If none have precipitation above 0, say so clearly. Credit Open-Meteo (not government data)."
 )
 
 
@@ -420,6 +420,7 @@ _PAST_OR_FUTURE_MARKERS = (
 _NEARBY_MARKERS = (
     "near me",
     "nearby",
+    "in my area",
     "around me",
     "around here",
     "close to me",
@@ -465,14 +466,17 @@ _GLOBAL_RAIN_PHRASES = (
     "which city is raining",
     "which places are raining",
     "which place is raining",
+    "which districts are raining",
+    "which district is raining",
     "cities where it is raining",
+    "places where it is raining",
+    "districts where it is raining",
     "cities raining",
     "places raining",
     "raining anywhere",
     "rain anywhere",
-    "where in india is it raining",
-    "where in the world is it raining",
-    "raining in india",
+    "where in ",
+    "raining in ",
     "raining right now",
     "raining across",
     "current rain cities",
@@ -482,6 +486,8 @@ _GLOBAL_RAIN_PHRASES = (
     "எங்காவது மழை",
     "எந்த நகரங்களில் மழை",
     "எந்த நகரத்தில் மழை",
+    "எந்த மாவட்டங்களில் மழை",
+    "எந்த மாவட்டத்தில் மழை",
     "எந்த ஊரில் மழை",
     "எந்த ஊர்களில் மழை",
     "எந்த இடங்களில் மழை",
@@ -490,6 +496,7 @@ _GLOBAL_RAIN_PHRASES = (
     "மழை எங்கே",
     "மழை பெய்யும் நகரங்கள்",
     "மழை பெய்யும் இடங்கள்",
+    "மழை பெய்யும் மாவட்டங்கள்",
     "enga mazhai",
     "engae mazhai",
     "engellam mazhai",
@@ -497,7 +504,84 @@ _GLOBAL_RAIN_PHRASES = (
     "entha city",
     "entha oor",
     "entha idam",
+    "entha district",
+    "entha mavattam",
 )
+
+_TAMIL_NADU_ALIASES = (
+    "tamil nadu",
+    "tamilnadu",
+    "tamizh nadu",
+    "tamizhnadu",
+    "tamilnaadu",
+    "தமிழ்நாடு",
+    "தமிழ் நாடு",
+    "தமிழ்நாட்டில்",
+    "தமிழ் நாட்டில்",
+    "தமிழ்நாட்டின்",
+    "தமிழகம்",
+    "தமிழகத்தில்",
+    "தமிழக",
+)
+_TN_WORD_RE = re.compile(r"\btn\b", re.IGNORECASE)
+
+_INDIA_ALIASES = (
+    "india",
+    "bharat",
+    "bharath",
+    "இந்தியா",
+    "இந்தியாவில்",
+    "இந்தியாவின்",
+    "இந்திய",
+)
+
+_WORLD_ALIASES = (
+    "world",
+    "the world",
+    "worldwide",
+    "global",
+    "globally",
+    "earth",
+    "all cities",
+    "உலகம்",
+    "உலகில்",
+    "உலகளவில்",
+    "உலகின்",
+)
+
+_NON_REGION_EN = {
+    "now", "right now", "today", "currently", "present", "the moment",
+    "this moment", "real time", "realtime", "total", "general", "area",
+    "my area", "this area", "the world", "world", "all", "anywhere",
+    "here", "there", "the morning", "the afternoon", "the evening",
+    "the night", "morning", "afternoon", "evening", "night", "rain",
+    "the rain", "a storm", "the forecast",
+}
+
+_FILLER_TAIL_RE = re.compile(
+    r"\s+(?:right\s+now|at\s+the\s+moment|currently|today|now|tonight|please|right|raining|rain|list|places|cities|districts|state)\b.*$",
+    re.IGNORECASE,
+)
+
+_EN_IN_REGION_RE = re.compile(
+    r"\b(?:in|across|around)\s+([a-zA-Z][a-zA-Z\s.\-]{1,40})",
+    re.IGNORECASE,
+)
+
+_TA_LOCATIVE_RE = re.compile(r"([\u0B80-\u0BFF]+?)(?:வில்|யில்|இல்|லில்|ட்டில்|ில்|ல்)(?=\s|$|[?,.:!])")
+_TA_NON_REGIONS = {
+    "எங்கு", "எங்கே", "தற்போது", "இப்போது", "இன்று", "உலக", "உலகள",
+    "அருக", "அருகி", "பக்கத்த", "பக்கத்தி", "சுற்ற", "சுற்றி",
+    "இடங்க", "இடங்கி", "நகரங்க", "நகரங்கி", "மாவட்டங்க", "மாவட்டங்கி",
+    "ஊர்க", "ஊர்கி", "மொத்த", "மழை", "வானிலை", "எந்த", "அந்த", "இந்த",
+    "இத", "அத", "எத", "இங்கு", "அங்கு", "நாளை", "நேற்று",
+}
+_TA_NON_REGION_WORDS = {
+    "அருகில்", "அருகாமையில்", "பக்கத்தில்", "இடங்களில்", "இடத்தில்",
+    "நகரங்களில்", "நகரத்தில்", "மாவட்டங்களில்", "மாவட்டத்தில்",
+    "ஊர்களில்", "ஊரில்", "இதில்", "அதில்", "எதில்", "பகுதியில்",
+    "பகுதிகளில்", "உள்ளூர்", "நேரத்தில்", "மொத்தத்தில்", "காலத்தில்",
+}
 
 _COMPOUND_OTHER_TOPICS = (
     "uv",
@@ -529,11 +613,64 @@ _COMPOUND_OTHER_TOPICS = (
 )
 
 
-def detect_rain_check_intent(question):
-    """Detect whether the user is asking 'where is it raining now' or 'raining near me'.
+def _extract_region_mention(q_raw, q_lower):
+    """Classify an explicit state/country mention into ('tamil_nadu'|'india'|'all'|'unsupported'|None, label)."""
+    if any(alias in q_lower for alias in _TAMIL_NADU_ALIASES) or _TN_WORD_RE.search(q_raw):
+        return "tamil_nadu", "Tamil Nadu"
 
-    Returns None if not a rain-check query, else a dict:
-        {"mode": "cities" | "nearby", "region_filter": "india" | "all", "lang": "en" | "ta", "is_compound": bool}
+    # Extract explicit English "in <Region>" / "across <Region>" candidate first so
+    # e.g. "in Kerala, India" checks unsupported Kerala instead of broadening to all of India.
+    for m in _EN_IN_REGION_RE.finditer(q_raw):
+        raw_chunk = re.sub(r"^(?:the|state\s+of|country\s+of)\s+", "", m.group(1).strip(), flags=re.IGNORECASE)
+        raw_chunk = _FILLER_TAIL_RE.sub("", raw_chunk).strip(" ?.,!:-")
+        if not raw_chunk:
+            continue
+        low_chunk = raw_chunk.lower()
+        if low_chunk in _NON_REGION_EN or low_chunk.startswith(("next ", "last ", "this ", "my ")):
+            continue
+        if any(alias in low_chunk for alias in _TAMIL_NADU_ALIASES) or low_chunk == "tn":
+            return "tamil_nadu", "Tamil Nadu"
+        if low_chunk in ("world", "the world", "worldwide", "global", "earth"):
+            return "all", "world"
+        if low_chunk in ("india", "bharat", "bharath"):
+            return "india", "India"
+        # Clean common trailing "india" in "Kerala, India" -> show "Kerala"
+        clean_label = re.sub(r",?\s*india$", "", raw_chunk, flags=re.IGNORECASE).strip(" ,")
+        if clean_label:
+            return "unsupported", clean_label
+
+    # Tamil locative form like "கேரளாவில்", "கர்நாடகாவில்", "இலங்கையில்"
+    for m in _TA_LOCATIVE_RE.finditer(q_raw):
+        full_word = m.group(0).strip()
+        stem = m.group(1).strip()
+        if not stem or full_word in _TA_NON_REGION_WORDS or stem in _TA_NON_REGIONS or len(stem) < 2:
+            continue
+        if any(a in full_word for a in ("தமிழ்நா", "தமிழக")):
+            return "tamil_nadu", "Tamil Nadu"
+        if any(a in full_word for a in ("இந்திய",)):
+            return "india", "India"
+        if "உலக" in full_word:
+            return "all", "world"
+        return "unsupported", stem
+
+    if any(alias in q_lower for alias in _INDIA_ALIASES):
+        return "india", "India"
+    if any(alias in q_lower for alias in _WORLD_ALIASES):
+        return "all", "world"
+    return None, ""
+
+
+def detect_rain_check_intent(question):
+    """Detect whether the user is asking 'where is it raining now', in a region/state, or 'near me'.
+
+    Returns None if not a multi-place rain-check query, else a dict:
+        {
+            "mode": "cities" | "nearby",
+            "region_key": "tamil_nadu" | "india" | "all" | "nearby" | "unsupported",
+            "region_label": str,
+            "lang": "en" | "ta",
+            "is_compound": bool,
+        }
     """
     q_raw = (question or "").strip()
     if not q_raw:
@@ -552,24 +689,48 @@ def detect_rain_check_intent(question):
     is_global = any(p in q for p in _GLOBAL_RAIN_PHRASES)
 
     # Extra Tamil pattern: "எங்கு" / "எங்கே" / "எந்த" combined with "மழை"
-    if not is_global and any(w in q for w in ("எங்கு", "எங்கே", "எங்கெல்லாம்", "எங்காவது", "எந்த நகர", "எந்த ஊர்", "எந்த இட")):
+    if not is_global and any(w in q for w in ("எங்கு", "எங்கே", "எங்கெல்லாம்", "எங்காவது", "எந்த நகர", "எந்த மாவட்ட", "எந்த ஊர்", "எந்த இட")):
         is_global = True
 
-    if not (is_nearby or is_global):
+    # Also match direct "Tamilnadu rain now?" / "தமிழ்நாட்டில் மழை பெய்கிறதா?"
+    region_key, region_label = _extract_region_mention(q_raw, q)
+    is_single_place_yesno = (
+        ("where" not in q)
+        and ("which" not in q)
+        and ("எங்கு" not in q)
+        and ("எங்கே" not in q)
+        and ("எந்த" not in q)
+        and ("anywhere" not in q)
+        and ("cities" not in q)
+        and ("places" not in q)
+        and ("districts" not in q)
+        and (region_key not in ("tamil_nadu", "india", "all"))
+    )
+    if is_single_place_yesno and not is_nearby:
+        return None
+
+    if not (is_nearby or is_global or region_key == "tamil_nadu"):
         return None
 
     lang = "ta" if _TAMIL_RE.search(q_raw) else "en"
-    region_filter = "all"
-    if not is_nearby:
-        mentions_india = ("india" in q) or ("இந்தியா" in q) or ("இந்திய" in q)
-        mentions_world = ("world" in q) or ("global" in q) or ("உலக" in q)
-        if mentions_india and not mentions_world:
-            region_filter = "india"
-
     is_compound = any(t in q for t in _COMPOUND_OTHER_TOPICS)
+
+    if is_nearby and region_key not in ("tamil_nadu", "india", "unsupported"):
+        return {
+            "mode": "nearby",
+            "region_key": "nearby",
+            "region_label": "",
+            "lang": lang,
+            "is_compound": is_compound,
+        }
+
+    if region_key is None:
+        region_key, region_label = "all", "world"
+
     return {
-        "mode": "nearby" if is_nearby else "cities",
-        "region_filter": region_filter,
+        "mode": "cities",
+        "region_key": region_key,
+        "region_label": region_label,
         "lang": lang,
         "is_compound": is_compound,
     }
@@ -588,21 +749,44 @@ def _fmt_coords_short(lat, lon):
     return f"{abs(float(lat)):.2f}°{ns}, {abs(float(lon)):.2f}°{ew}"
 
 
+def format_unsupported_region_reply(region_label, lang="en"):
+    """Honest reply when the user asks about a state/country with no multi-place rain list."""
+    name = (region_label or ("that region" if lang == "en" else "அந்தப் பகுதி")).strip()
+    if lang == "ta":
+        return (
+            f"மன்னிக்கவும், \"{name}\" பகுதிக்கான பல-இட மழைப் பட்டியல் இப்போது ஆதரிக்கப்படவில்லை. "
+            f"தற்போது தமிழ்நாடு (38 மாவட்டத் தலைமையிடங்கள்), இந்தியா (12 முக்கிய நகரங்கள்), "
+            f"24 முக்கிய நகரங்கள் (இந்தியா + உலகம்), அல்லது உங்கள் இடத்திற்கு அருகிலுள்ள பகுதிகளை மட்டுமே சரிபார்க்க முடியும். "
+            f"\"{name}\" வானிலையைப் பார்க்க, தேடல் பட்டியில் அங்குள்ள ஒரு நகரம் அல்லது ஊரைத் தேடுங்கள்."
+        )
+    return (
+        f"Sorry, multi-place rain checks for \"{name}\" are not supported yet, so I won't show results from other countries. "
+        f"Right now I can check Tamil Nadu (38 district headquarters), India (12 major cities), "
+        f"the 24-city India + world list, or nearby areas around your selected place. "
+        f"To check {name}, please search a specific city or town there in the search bar."
+    )
+
+
 def format_rain_check_reply(data, intent, place_name=""):
     """Build a strictly grounded EN or TA reply for a rain-check query.
 
     Rules enforced by construction:
-    - Lists places where precipitation_mm > 0 with local check time.
-    - Uses 'among the cities I checked' / 'நான் சரிபார்த்த நகரங்களில்' (never 'everywhere').
+    - Lists places where precipitation_mm > 0 with local check time (e.g. '11:15 AM IST').
+    - Uses exact scope phrase ('Among the Tamil Nadu places I checked', etc.) — never 'everywhere'.
+    - Never shows other countries for an unsupported region.
     - States clearly when none are raining.
     - Credits Open-Meteo as a third-party forecast API (not government data).
     """
-    lang = (intent or {}).get("lang", "en")
-    mode = (intent or {}).get("mode", "cities")
-    region_filter = (intent or {}).get("region_filter", "all")
+    intent = intent or {}
+    lang = intent.get("lang", "en")
+    mode = intent.get("mode", "cities")
+    region_key = intent.get("region_key", "all")
 
-    all_items = list(data.get("cities") or [])
-    if mode == "cities" and region_filter == "india":
+    if region_key == "unsupported":
+        return format_unsupported_region_reply(intent.get("region_label", ""), lang=lang)
+
+    all_items = list((data or {}).get("cities") or [])
+    if mode == "cities" and region_key == "india":
         checked = [c for c in all_items if c.get("is_india")]
     else:
         checked = all_items
@@ -612,11 +796,13 @@ def format_rain_check_reply(data, intent, place_name=""):
         key=lambda x: (-(x.get("precipitation_mm") or 0.0), x.get("name") or x.get("distance_km") or 0),
     )
     total = len(checked)
-    checked_utc = (data.get("checked_at_utc") or "").replace("T", " ").replace("+00:00", " UTC")
+    checked_ist = (data or {}).get("checked_at_ist") or ""
+    checked_utc = ((data or {}).get("checked_at_utc") or "").replace("T", " ").replace("+00:00", " UTC")
+    checked_display = checked_ist or checked_utc
 
     if mode == "nearby":
         target = place_name or ("தேர்ந்தெடுக்கப்பட்ட இடம்" if lang == "ta" else "the selected place")
-        ref_time = data.get("local_check_time") or checked_utc
+        ref_time = (data or {}).get("local_check_time") or (data or {}).get("checked_at_local") or checked_display
         if lang == "ta":
             if not raining:
                 return (
@@ -639,7 +825,7 @@ def format_rain_check_reply(data, intent, place_name=""):
                 )
                 cond_ta = WEATHER_CODE_TA.get(p.get("weather_code"), p.get("condition") or "மழை")
                 t_str = p.get("local_check_time") or ref_time
-                lines.append(f"• {loc_label} — {_fmt_mm(p.get('precipitation_mm'))} மி.மீ. ({cond_ta}, உள்ளூர் நேரம் {t_str})")
+                lines.append(f"• {loc_label} — {_fmt_mm(p.get('precipitation_mm'))} மி.மீ. ({cond_ta}, {t_str})")
             lines.append("இது நான் சரிபார்த்த அருகிலுள்ள பகுதிகளின் தகவல் மட்டுமே · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல).")
             return "\n".join(lines)
 
@@ -665,13 +851,56 @@ def format_rain_check_reply(data, intent, place_name=""):
             )
             t_str = p.get("local_check_time") or ref_time
             cond = p.get("condition") or "Rain"
-            lines.append(f"• {loc_label} — {_fmt_mm(p.get('precipitation_mm'))} mm ({cond}, local time {t_str})")
+            lines.append(f"• {loc_label} — {_fmt_mm(p.get('precipitation_mm'))} mm ({cond}, {t_str})")
         lines.append("This covers only the nearby areas I checked · Source: Open-Meteo (not government data).")
         return "\n".join(lines)
 
-    # Cities scope (India + World, or India subset when asked specifically)
+    # Tamil Nadu 38 district headquarters scope
+    if region_key == "tamil_nadu":
+        if lang == "ta":
+            if not raining:
+                return (
+                    f"நான் சரிபார்த்த தமிழ்நாடு இடங்களில் ({total} மாவட்டத் தலைமையிடங்கள்), "
+                    f"தற்போது 0 மி.மீ.-க்கு மேல் மழை பதிவாகவில்லை.\n"
+                    f"சரிபார்த்த நேரம்: {checked_display} · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல)."
+                )
+            place_word = "இடத்தில்" if len(raining) == 1 else "இடங்களில்"
+            lines = [
+                f"நான் சரிபார்த்த தமிழ்நாடு இடங்களில் ({total} மாவட்டத் தலைமையிடங்கள்), "
+                f"தற்போது {len(raining)} {place_word} மழை (0 மி.மீ.-க்கு மேல்) பதிவாகியுள்ளது:"
+            ]
+            for c in raining:
+                c_name = c.get("ta_name") or c.get("name") or ""
+                cond_ta = WEATHER_CODE_TA.get(c.get("weather_code"), c.get("condition") or "மழை")
+                t_str = c.get("local_check_time") or checked_display
+                lines.append(f"• {c_name} — {_fmt_mm(c.get('precipitation_mm'))} மி.மீ. ({cond_ta}, {t_str})")
+            lines.append(f"சரிபார்த்த நேரம்: {checked_display}. இது நான் சரிபார்த்த தமிழ்நாடு இடங்களின் தகவல் மட்டுமே · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல).")
+            return "\n".join(lines)
+
+        if not raining:
+            return (
+                f"Among the Tamil Nadu places I checked ({total} district headquarters), "
+                f"none show precipitation above 0 mm right now.\n"
+                f"Checked at {checked_display} · Source: Open-Meteo (not government data)."
+            )
+        word = "place" if len(raining) == 1 else "places"
+        verb = "shows" if len(raining) == 1 else "show"
+        lines = [
+            f"Among the Tamil Nadu places I checked ({total} district headquarters), "
+            f"{len(raining)} {word} {verb} precipitation above 0 mm right now:"
+        ]
+        for c in raining:
+            dist_name = c.get("district") or ""
+            label = f"{c['name']} ({dist_name})" if dist_name and dist_name != c.get("name") else c["name"]
+            t_str = c.get("local_check_time") or checked_display
+            cond = c.get("condition") or "Rain"
+            lines.append(f"• {label} — {_fmt_mm(c.get('precipitation_mm'))} mm ({cond}, {t_str})")
+        lines.append(f"Checked at {checked_display}. This covers only the Tamil Nadu places I checked · Source: Open-Meteo (not government data).")
+        return "\n".join(lines)
+
+    # Cities scope (India subset or India + World)
     if lang == "ta":
-        if region_filter == "india":
+        if region_key == "india":
             scope_text = f"நான் சரிபார்த்த {total} இந்திய நகரங்களில்"
         else:
             india_n = sum(1 for c in checked if c.get("is_india"))
@@ -679,20 +908,20 @@ def format_rain_check_reply(data, intent, place_name=""):
             scope_text = f"நான் சரிபார்த்த {total} நகரங்களில் (இந்தியாவில் {india_n}, உலகளவில் {world_n})"
         if not raining:
             return (
-                f"{scope_text} தற்போது 0 மி.மீ.-க்கு மேல் மழை பதிவாகவில்லை.\n"
-                f"சரிபார்த்த நேரம்: {checked_utc} · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல)."
+                f"{scope_text}, தற்போது 0 மி.மீ.-க்கு மேல் மழை பதிவாகவில்லை.\n"
+                f"சரிபார்த்த நேரம்: {checked_display} · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல)."
             )
         city_word = "நகரத்தில்" if len(raining) == 1 else "நகரங்களில்"
-        lines = [f"{scope_text} தற்போது {len(raining)} {city_word} மழை (0 மி.மீ.-க்கு மேல்) பதிவாகியுள்ளது:"]
+        lines = [f"{scope_text}, தற்போது {len(raining)} {city_word} மழை (0 மி.மீ.-க்கு மேல்) பதிவாகியுள்ளது:"]
         for c in raining:
             c_name = c.get("ta_name") or c.get("name") or ""
             cond_ta = WEATHER_CODE_TA.get(c.get("weather_code"), c.get("condition") or "மழை")
-            t_str = c.get("local_check_time") or checked_utc
-            lines.append(f"• {c_name} — {_fmt_mm(c.get('precipitation_mm'))} மி.மீ. ({cond_ta}, உள்ளூர் நேரம் {t_str})")
-        lines.append(f"சரிபார்த்த நேரம்: {checked_utc}. இது நான் சரிபார்த்த நகரங்களின் தகவல் மட்டுமே · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல).")
+            t_str = c.get("local_check_time") or checked_display
+            lines.append(f"• {c_name} — {_fmt_mm(c.get('precipitation_mm'))} மி.மீ. ({cond_ta}, {t_str})")
+        lines.append(f"சரிபார்த்த நேரம்: {checked_display}. இது நான் சரிபார்த்த நகரங்களின் தகவல் மட்டுமே · ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல).")
         return "\n".join(lines)
 
-    if region_filter == "india":
+    if region_key == "india":
         scope_text = f"Among the {total} Indian cities I checked"
     else:
         india_n = sum(1 for c in checked if c.get("is_india"))
@@ -702,16 +931,17 @@ def format_rain_check_reply(data, intent, place_name=""):
     if not raining:
         return (
             f"{scope_text}, none show precipitation above 0 mm right now.\n"
-            f"Checked at {checked_utc} · Source: Open-Meteo (not government data)."
+            f"Checked at {checked_display} · Source: Open-Meteo (not government data)."
         )
     word = "city" if len(raining) == 1 else "cities"
     verb = "shows" if len(raining) == 1 else "show"
     lines = [f"{scope_text}, {len(raining)} {word} {verb} precipitation above 0 mm right now:"]
     for c in raining:
         city_label = f"{c['name']}, {c['country']}" if c.get("country") and c.get("country") != c.get("name") else c["name"]
-        t_str = c.get("local_check_time") or checked_utc
+        t_str = c.get("local_check_time") or checked_display
         cond = c.get("condition") or "Rain"
-        lines.append(f"• {city_label} — {_fmt_mm(c.get('precipitation_mm'))} mm ({cond}, local time {t_str})")
-    lines.append(f"Checked at {checked_utc}. This covers only the cities I checked · Source: Open-Meteo (not government data).")
+        lines.append(f"• {city_label} — {_fmt_mm(c.get('precipitation_mm'))} mm ({cond}, {t_str})")
+    lines.append(f"Checked at {checked_display}. This covers only the cities I checked · Source: Open-Meteo (not government data).")
     return "\n".join(lines)
+
 

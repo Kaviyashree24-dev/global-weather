@@ -357,13 +357,19 @@
           const meta = document.createElement("div");
           meta.className = "nila-sub";
           if (s.mode === "rain_check") {
-            const checkedText = s.checked_at
-              ? String(s.checked_at).replace("T", " ").replace("+00:00", " UTC")
-              : "";
-            if (s.lang === "ta") {
-              meta.textContent = `ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல)${checkedText ? ` · சரிபார்த்தது ${checkedText}` : ""}${s.rain_check_cached ? " · சேமித்த தரவு" : ""}`;
+            if (s.rain_check_scope === "unsupported") {
+              meta.textContent = s.lang === "ta"
+                ? "ஆதரிக்கப்படும் பட்டியல்: தமிழ்நாடு, இந்தியா, 24 நகரங்கள், அருகிலுள்ள பகுதிகள்"
+                : "Supported lists: Tamil Nadu, India, 24 cities, nearby areas";
             } else {
-              meta.textContent = `Source: ${s.forecast || "Open-Meteo (not government data)"}${checkedText ? ` · Checked ${checkedText}` : ""}${s.rain_check_cached ? " · cached" : ""}`;
+              const checkedText = s.checked_at_local || (s.checked_at
+                ? String(s.checked_at).replace("T", " ").replace("+00:00", " UTC")
+                : "");
+              if (s.lang === "ta") {
+                meta.textContent = `ஆதாரம்: Open-Meteo (அரசு தரவு அல்ல)${checkedText ? ` · சரிபார்த்தது ${checkedText}` : ""}${s.rain_check_cached ? " · சேமித்த தரவு" : ""}`;
+              } else {
+                meta.textContent = `Source: ${s.forecast || "Open-Meteo (not government data)"}${checkedText ? ` · Checked ${checkedText}` : ""}${s.rain_check_cached ? " · cached" : ""}`;
+              }
             }
           } else {
             const timeText = s.alerts_checked_at

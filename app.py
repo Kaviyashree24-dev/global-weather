@@ -44,6 +44,7 @@ from services.open_meteo import (
     fetch_past_weather,
     fetch_rain_grid,
     fetch_same_week_history,
+    fetch_tamil_nadu_rain_check,
     fetch_weather,
     reverse_geocode,
     search_places,
@@ -671,11 +672,35 @@ def api_nila_chat():
 
     rain_intent = detect_rain_check_intent(question)
 
-    # Pure "where is it raining now" (fixed major cities list) uses 1 cached Open-Meteo request,
-    # never calls Gemini, and never burns Gemini quota.
+    # Pure multi-place rain checks ("where is it raining now", "in Tamil Nadu", "in India",
+    # or unsupported region) never call Gemini and never burn Gemini quota.
     if rain_intent and not rain_intent["is_compound"] and rain_intent["mode"] == "cities":
+        region_key = rain_intent["region_key"]
+        if region_key == "unsupported":
+            reply = format_rain_check_reply(None, rain_intent)
+            return jsonify({
+                "reply": reply,
+                "sources": {
+                    "mode": "rain_check",
+                    "rain_check_scope": "unsupported",
+                    "unsupported_region": rain_intent.get("region_label", ""),
+                    "rain_check_cached": False,
+                    "lang": rain_intent["lang"],
+                },
+                "limit": v_limit,
+                "used": v_used,
+                "remaining": min(v_rem_cur, g_rem_cur),
+                "visitor_remaining": v_rem_cur,
+                "global_limit": g_limit,
+                "global_remaining": g_rem_cur,
+            })
+
         try:
-            rain_data = fetch_global_rain_check()
+            rain_data = (
+                fetch_tamil_nadu_rain_check()
+                if region_key == "tamil_nadu"
+                else fetch_global_rain_check()
+            )
         except requests.RequestException:
             msg = (
                 "தற்போது Open-Meteo-விலிருந்து மழைத் தகவலைப் பெற முடியவில்லை. இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்."
@@ -688,10 +713,11 @@ def api_nila_chat():
             "reply": reply,
             "sources": {
                 "mode": "rain_check",
-                "rain_check_scope": rain_intent["region_filter"],
+                "rain_check_scope": region_key,
                 "rain_check_cached": bool(rain_data.get("cached")),
                 "forecast": "Open-Meteo (not government data)",
                 "checked_at": rain_data.get("checked_at_utc"),
+                "checked_at_local": rain_data.get("checked_at_ist") or "",
                 "lang": rain_intent["lang"],
             },
             "limit": v_limit,
@@ -774,6 +800,7 @@ def api_nila_chat():
                 "rain_check_cached": bool(nearby_data.get("cached")),
                 "forecast": "Open-Meteo (not government data)",
                 "checked_at": nearby_data.get("checked_at_utc"),
+                "checked_at_local": nearby_data.get("checked_at_local") or nearby_data.get("local_check_time") or "",
                 "lang": rain_intent["lang"],
             },
             "limit": v_limit,
@@ -868,35 +895,51 @@ def api_nila_chat():
     }
 
     if rain_intent and rain_intent["is_compound"]:
-        try:
-            rc = (
-                fetch_nearby_rain_check(lat, lon)
-                if rain_intent["mode"] == "nearby"
-                else fetch_global_rain_check()
-            )
+        rk = rain_intent["region_key"]
+        if rk == "unsupported":
             forecast_context["rain_check"] = {
-                "scope": rc.get("scope"),
-                "source": "Open-Meteo (third-party forecast API, NOT government data)",
-                "checked_at_utc": rc.get("checked_at_utc"),
-                "total_checked": rc.get("total_checked"),
-                "raining_count": len(rc.get("raining") or []),
-                "raining": [
-                    {
-                        "name": p.get("name") or f"{p.get('direction')} of {place_name} (~{p.get('distance_km')} km)",
-                        "country": p.get("country"),
-                        "precipitation_mm": p.get("precipitation_mm"),
-                        "condition": p.get("condition"),
-                        "local_check_time": p.get("local_check_time"),
-                    }
-                    for p in (rc.get("raining") or [])[:12]
-                ],
-                "note": "Covers only the places checked in this list.",
+                "status": "unsupported",
+                "region": rain_intent.get("region_label", ""),
+                "message": "Multi-place rain check for this region is not supported yet. Do NOT list other countries.",
             }
-        except requests.RequestException:
-            forecast_context["rain_check"] = {
-                "status": "unavailable",
-                "message": "Could not fetch current precipitation check from Open-Meteo right now.",
-            }
+        else:
+            try:
+                if rain_intent["mode"] == "nearby":
+                    rc = fetch_nearby_rain_check(lat, lon)
+                elif rk == "tamil_nadu":
+                    rc = fetch_tamil_nadu_rain_check()
+                else:
+                    rc = fetch_global_rain_check()
+                rc_raining = list(rc.get("raining") or [])
+                rc_total = rc.get("total_checked")
+                if rk == "india":
+                    rc_india = [c for c in (rc.get("cities") or []) if c.get("is_india")]
+                    rc_raining = [c for c in rc_raining if c.get("is_india")]
+                    rc_total = len(rc_india)
+                forecast_context["rain_check"] = {
+                    "scope": rk,
+                    "source": "Open-Meteo (third-party forecast API, NOT government data)",
+                    "checked_at_local": rc.get("checked_at_ist") or rc.get("checked_at_local") or rc.get("checked_at_utc"),
+                    "total_checked": rc_total,
+                    "raining_count": len(rc_raining),
+                    "raining": [
+                        {
+                            "name": p.get("name") or f"{p.get('direction')} of {place_name} (~{p.get('distance_km')} km)",
+                            "district": p.get("district"),
+                            "country": p.get("country"),
+                            "precipitation_mm": p.get("precipitation_mm"),
+                            "condition": p.get("condition"),
+                            "local_check_time": p.get("local_check_time"),
+                        }
+                        for p in rc_raining[:12]
+                    ],
+                    "note": "Covers only the places checked in this scope.",
+                }
+            except requests.RequestException:
+                forecast_context["rain_check"] = {
+                    "status": "unavailable",
+                    "message": "Could not fetch current precipitation check from Open-Meteo right now.",
+                }
 
     reply, err_msg, status = ask_nila(question, forecast_context)
     if err_msg:
