@@ -740,6 +740,22 @@ def api_nila_chat():
         for a in (official_res.get("alerts") or [])[:5]
     ]
 
+    compact_hourly_24 = [
+        {
+            "time": h.get("label") or h.get("time"),
+            "day": h.get("day_label"),
+            "temp_c": h.get("temp"),
+            "rain_pct": h.get("rain_chance"),
+            "rain_mm": h.get("rain_mm"),
+            "wind_kmh": h.get("wind"),
+            "humidity_pct": h.get("humidity"),
+            "humidity_label": h.get("humidity_label"),
+            "uv": h.get("uv_index"),
+            "condition": h.get("condition"),
+        }
+        for h in (weather.get("hourly") or [])[:24]
+    ]
+
     checked_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
     forecast_context = {
         "place": place_name,
@@ -751,12 +767,6 @@ def api_nila_chat():
         "timezone_abbreviation": weather.get("timezone_abbreviation"),
         "forecast_source": "Open-Meteo (third-party forecast API, NOT government data)",
         "forecast_checked_at": checked_utc,
-        "current": weather.get("current"),
-        "air_quality": weather.get("air_quality"),
-        "next_12_hours": (weather.get("hourly") or [])[:12],
-        "next_7_days": weather.get("daily") or [],
-        "app_warnings_note": "Calculated by this app from Open-Meteo forecast thresholds — NOT official government alerts.",
-        "app_warnings": build_alerts(place_name, weather.get("daily") or []),
         "official_alerts": {
             "status": official_res.get("status", "unavailable"),
             "source": "NDMA SACHET (Government of India)",
@@ -766,6 +776,15 @@ def api_nila_chat():
             "active_alerts": compact_official_alerts,
         },
         "imd_note": "IMD APIs are not connected.",
+        "current": weather.get("current"),
+        "air_quality": weather.get("air_quality"),
+        "plain_summary": build_plain_summary(weather),
+        "suggestions": build_suggestions(weather),
+        "best_times": build_best_times(weather.get("hourly") or []),
+        "app_warnings_note": "Calculated by this app from Open-Meteo forecast thresholds — NOT official government alerts.",
+        "app_warnings": build_alerts(place_name, weather.get("daily") or []),
+        "next_24_hours": compact_hourly_24,
+        "next_7_days": weather.get("daily") or [],
     }
 
     reply, err_msg, status = ask_nila(question, forecast_context)
