@@ -671,27 +671,101 @@ def api_nila_chat():
             "global_remaining": max(0, g_limit - g_used),
         }), 429
 
-    # Pull real forecast context server-side so the model answers strictly from Open-Meteo data
-    lat, lon, err = _parse_coords(payload.get("latitude"), payload.get("longitude"))
-    if err:
+    # Validate supplied coordinates or resolve place_name honestly (never silently swap to Bengaluru)
+    raw_lat = payload.get("latitude")
+    raw_lon = payload.get("longitude")
+    place_name = (payload.get("place_name") or "").strip()[:80]
+    region = (payload.get("region") or "").strip()[:80]
+    country = (payload.get("country") or "").strip()[:80]
+
+    if raw_lat is not None or raw_lon is not None:
+        lat, lon, err = _parse_coords(raw_lat, raw_lon)
+        if err:
+            return jsonify({"error": "Invalid location coordinates. Please search for a valid city or town."}), 400
+        if not place_name:
+            place_name = "Selected location"
+    elif place_name:
+        try:
+            matches = search_places(place_name, count=1)
+        except requests.RequestException:
+            return jsonify({"error": "Could not verify that place name right now. Please check your internet connection."}), 502
+        if not matches:
+            return jsonify({"error": f"Could not find a place named '{place_name}'. Please check the spelling and try again."}), 404
+        best = matches[0]
+        lat = best["latitude"]
+        lon = best["longitude"]
+        place_name = best.get("name") or place_name
+        region = region or best.get("region") or ""
+        country = country or best.get("country") or ""
+    else:
         lat = config.DEFAULT_LOCATION["latitude"]
         lon = config.DEFAULT_LOCATION["longitude"]
-    place_name = (payload.get("place_name") or "").strip()[:80] or "Selected location"
+        place_name = config.DEFAULT_LOCATION["name"]
+        region = config.DEFAULT_LOCATION.get("region", "")
+        country = config.DEFAULT_LOCATION.get("country", "")
 
+    # Fetch live Open-Meteo forecast (third-party forecast API, NOT government data)
     try:
         weather = fetch_weather(lat, lon)
+    except requests.ConnectionError:
+        return jsonify({"error": "No internet connection — could not load Open-Meteo forecast data right now. Nila cannot answer without real data."}), 502
     except requests.RequestException:
-        return jsonify({"error": "Could not load the latest forecast to answer right now. Please try again."}), 502
+        return jsonify({"error": "Could not load the latest Open-Meteo forecast right now. Please try again."}), 502
 
+    # Fetch official Government of India alerts from NDMA SACHET (RSS/CAP 1.2)
+    try:
+        official_res = fetch_official_alerts(lat, lon, name=place_name, region=region, country=country)
+    except Exception:
+        official_res = {
+            "status": "unavailable",
+            "source": "NDMA SACHET",
+            "source_url": "https://sachet.ndma.gov.in/",
+            "updated_at": None,
+            "alerts": [],
+            "message": "Official NDMA SACHET alerts feed is currently unavailable. Please check sachet.ndma.gov.in directly.",
+        }
+
+    compact_official_alerts = [
+        {
+            "event": a.get("event"),
+            "severity": a.get("severity"),
+            "area": a.get("area"),
+            "agency": a.get("agency"),
+            "start": a.get("start"),
+            "expires": a.get("expires"),
+            "headline": a.get("headline"),
+            "instruction": (a.get("instruction") or "")[:300],
+            "source_url": a.get("source_url"),
+        }
+        for a in (official_res.get("alerts") or [])[:5]
+    ]
+
+    checked_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
     forecast_context = {
         "place": place_name,
+        "region": region,
+        "country": country,
+        "latitude": round(lat, 4),
+        "longitude": round(lon, 4),
         "timezone": weather.get("timezone"),
         "timezone_abbreviation": weather.get("timezone_abbreviation"),
+        "forecast_source": "Open-Meteo (third-party forecast API, NOT government data)",
+        "forecast_checked_at": checked_utc,
         "current": weather.get("current"),
         "air_quality": weather.get("air_quality"),
         "next_12_hours": (weather.get("hourly") or [])[:12],
         "next_7_days": weather.get("daily") or [],
+        "app_warnings_note": "Calculated by this app from Open-Meteo forecast thresholds — NOT official government alerts.",
         "app_warnings": build_alerts(place_name, weather.get("daily") or []),
+        "official_alerts": {
+            "status": official_res.get("status", "unavailable"),
+            "source": "NDMA SACHET (Government of India)",
+            "source_url": official_res.get("source_url", "https://sachet.ndma.gov.in/"),
+            "checked_at": official_res.get("updated_at"),
+            "message": official_res.get("message"),
+            "active_alerts": compact_official_alerts,
+        },
+        "imd_note": "IMD APIs are not connected.",
     }
 
     reply, err_msg, status = ask_nila(question, forecast_context)
@@ -708,6 +782,13 @@ def api_nila_chat():
     g_rem = max(0, g_limit - new_g_used)
     return jsonify({
         "reply": reply,
+        "sources": {
+            "forecast": "Open-Meteo (not government data)",
+            "alerts": "NDMA SACHET",
+            "alerts_status": official_res.get("status", "unavailable"),
+            "alerts_checked_at": official_res.get("updated_at"),
+            "official_alert_count": len(compact_official_alerts),
+        },
         "limit": v_limit,
         "used": new_v_used,
         "remaining": min(v_rem, g_rem),

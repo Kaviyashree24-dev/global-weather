@@ -221,6 +221,8 @@
             latitude: place.latitude,
             longitude: place.longitude,
             place_name: place.name,
+            region: place.region || "",
+            country: place.country || "",
           },
         });
         let data = {};
@@ -239,7 +241,19 @@
           return;
         }
 
-        appendMessage("bot", data.reply || "—", true);
+        const msgWrap = appendMessage("bot", data.reply || "—", true);
+        if (data.sources && msgWrap) {
+          const s = data.sources;
+          const timeText = s.alerts_checked_at
+            ? `checked ${String(s.alerts_checked_at).replace("T", " ").replace("+00:00", " UTC")}`
+            : s.alerts_status === "unsupported"
+              ? "India only"
+              : "unavailable";
+          const meta = document.createElement("div");
+          meta.className = "nila-sub";
+          meta.textContent = `Forecast: ${s.forecast || "Open-Meteo (not government data)"} · Alerts: ${s.alerts || "NDMA SACHET"} (${timeText})`;
+          msgWrap.appendChild(meta);
+        }
         if (data.remaining != null && data.limit != null) {
           updateQuotaLabel(data.remaining, data.limit);
         }

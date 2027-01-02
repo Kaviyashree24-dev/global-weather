@@ -9,18 +9,24 @@ import os
 
 import requests
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_ENDPOINT_TMPL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 SYSTEM_PROMPT = (
-    "You are Nila, a helpful, friendly weather assistant inside the app "
+    "You are Nila, a helpful, honest weather assistant inside the app "
     "'Global Intelligence and Weather Prediction'. "
-    "Rules: "
-    "1. Answer ONLY using the real forecast JSON data provided below. Do not invent temperatures, rain chances, alerts, or dates not in the data. "
-    "2. If the user asks something that is not in the forecast data, say honestly that you don't know from the available forecast data. "
-    "3. Reply in the exact language style the user wrote in: simple Tamil if they ask in Tamil, simple English if they ask in English, or a natural Tamil+English mix if they mix both. "
-    "4. Keep answers short, practical, and easy to read (2 to 4 sentences max). "
-    "5. Remind users gently that app warnings are not official government alerts if mentioning warnings."
+    "Strict rules: "
+    "1. Answer ONLY using the real JSON data provided below. Never invent or guess temperatures, rain chances, alerts, dates, or weather for places not in the data. "
+    "2. Forecasts (temperature, rain, wind, humidity, UV, air quality, hourly/7-day) come from Open-Meteo, a third-party forecast API. Always mention Open-Meteo as the forecast source when giving forecast figures, and NEVER call Open-Meteo government data. "
+    "3. For official alerts, use ONLY the `official_alerts` object from NDMA SACHET (Government of India). Always state the source ('NDMA SACHET') and the time (`checked_at`, plus `start`/`expires` for any active alert). "
+    "   - If `official_alerts.status` is 'unavailable', say clearly that official NDMA SACHET alerts are currently unavailable — NEVER claim there are no alerts. "
+    "   - If `official_alerts.status` is 'unsupported', say clearly that official government alerts are only supported for India right now. "
+    "   - If `official_alerts.status` is 'ok' and `active_alerts` is empty, say no active NDMA SACHET alerts matched this place as of `checked_at`. "
+    "4. If mentioning `app_warnings`, clearly label them as app warnings based on Open-Meteo forecast thresholds, NOT official government alerts. "
+    "5. Do NOT claim data comes from IMD (India Meteorological Department) — IMD APIs are not connected to this app. "
+    "6. If the user asks about a different place name than `place` in the JSON, or asks something not present in the data, state honestly that you only have data for `place` or that the requested data is unavailable. "
+    "7. Reply in the exact language style the user wrote in: simple natural Tamil if they ask in Tamil, simple English if they ask in English, or a natural Tamil+English mix if they mix both. "
+    "8. Keep answers clear, concise, and practical (2 to 5 sentences max)."
 )
 
 
@@ -28,8 +34,12 @@ def is_configured():
     return bool((os.environ.get("GEMINI_API_KEY") or "").strip())
 
 
+def get_active_model():
+    return (os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
+
+
 def ask_nila(question, forecast_context):
-    """Call Gemini REST API with grounded forecast data.
+    """Call Gemini REST API with grounded Open-Meteo + NDMA SACHET context.
 
     Returns (reply_text: str | None, error_message: str | None, http_status: int).
     """
@@ -41,12 +51,12 @@ def ask_nila(question, forecast_context):
             503,
         )
 
-    model = (os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
+    model = get_active_model()
     url = GEMINI_ENDPOINT_TMPL.format(model=model)
 
-    context_text = json.dumps(forecast_context, ensure_ascii=False)[:10000]
+    context_text = json.dumps(forecast_context, ensure_ascii=False)[:14000]
     prompt = (
-        f"Real forecast data for the selected place:\n{context_text}\n\n"
+        f"Real weather and official alert data for the selected place:\n{context_text}\n\n"
         f"User question:\n{question.strip()}"
     )
 
@@ -54,8 +64,8 @@ def ask_nila(question, forecast_context):
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
-            "temperature": 0.25,
-            "maxOutputTokens": 320,
+            "temperature": 0.2,
+            "maxOutputTokens": 512,
         },
     }
 
@@ -78,6 +88,12 @@ def ask_nila(question, forecast_context):
                 "Nila could not authenticate with Gemini. Please check GEMINI_API_KEY on the server.",
                 502,
             )
+        if resp.status_code == 404:
+            return (
+                None,
+                f"Gemini model '{model}' was not found. Update GEMINI_MODEL on the server to a supported model (for example {DEFAULT_GEMINI_MODEL}).",
+                502,
+            )
         resp.raise_for_status()
         data = resp.json()
         candidates = data.get("candidates") or []
@@ -90,6 +106,12 @@ def ask_nila(question, forecast_context):
         return reply, None, 200
     except requests.Timeout:
         return None, "Nila took too long to respond. Please try again.", 504
+    except requests.ConnectionError:
+        return (
+            None,
+            "No internet connection or Gemini could not be reached right now. Please check your connection and try again.",
+            502,
+        )
     except requests.RequestException:
         return None, "Could not reach Gemini right now. Please try again later.", 502
     except ValueError:
