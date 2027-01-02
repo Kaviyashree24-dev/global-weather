@@ -1,27 +1,28 @@
 /* Global Intelligence and Weather Prediction
-   Neutral gray and yellow palette — single source of truth via CSS variables.
+   Light grey and gold palette — single source of truth via CSS variables.
    No dark blue, green, gradients, glow, or glass surfaces. */
 
 :root {
   /* Core palette */
-  --bg-page: #1A1A1A;
-  --bg-surface: #262626;
-  --text-main: #F2F2F2;
-  --text-secondary: #B5B5B5;
-  --border: #3D3D3D;
-  --accent: #F2C94C;
-  --accent-text: #1A1A1A;
-  --warning: #F08066;
+  --bg-page: #EBEBEB;
+  --bg-surface: #F7F7F7;
+  --text-main: #1F1F1F;
+  --text-secondary: #525252;
+  --border: #CFCFCF;
+  --accent: #C9972C;
+  --accent-ink: #8A6412;
+  --accent-text: #1F1F1F;
+  --warning: #B8422B;
 
-  /* Derived flat surfaces (using only core colors with alpha — zero extra hexes) */
-  --bg-inset: rgba(26, 26, 26, 0.72);
-  --bg-subtle: rgba(242, 242, 242, 0.06);
-  --border-strong: rgba(181, 181, 181, 0.36);
+  /* Derived flat surfaces (core colors with alpha) */
+  --bg-inset: rgba(247, 247, 247, 0.88);
+  --bg-subtle: rgba(31, 31, 31, 0.05);
+  --border-strong: rgba(82, 82, 82, 0.36);
   --text-muted: var(--text-secondary);
-  --accent-hover: rgba(242, 201, 76, 0.86);
-  --accent-soft: rgba(242, 201, 76, 0.14);
+  --accent-hover: rgba(201, 151, 44, 0.85);
+  --accent-soft: rgba(201, 151, 44, 0.16);
   --accent-border: var(--accent);
-  --warning-soft: rgba(240, 128, 102, 0.14);
+  --warning-soft: rgba(184, 66, 43, 0.12);
   --warning-border: var(--warning);
 
   /* Shared semantic aliases for all pages & legacy selectors */
@@ -3002,7 +3003,7 @@ body.lang-ta {
 }
 
 .current-hero.is-dark-scene .current-icon {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .current-hero.is-dark-scene .current-top,
@@ -5054,7 +5055,7 @@ body.page-home .lang-btn {
 
 body.page-home .lang-btn.is-active {
   background-color: var(--home-orange);
-  color: var(--bg-page);
+  color: var(--accent-text);
 }
 
 body.page-home .home-modern-header {
@@ -5108,7 +5109,7 @@ body.page-home .result-coords {
 body.page-home .btn-primary {
   background-color: var(--home-orange);
   border-color: var(--home-orange);
-  color: var(--bg-page);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -5137,7 +5138,7 @@ body.page-home .status-bar {
 body.page-home .status-bar.is-error {
   border-color: var(--home-orange);
   background-color: var(--home-orange-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 body.page-home .home-alert-notice {
@@ -5376,7 +5377,7 @@ body.page-home .demo-banner {
 .photo-icon-btn.is-active {
   background-color: var(--home-orange);
   border-color: var(--home-orange);
-  color: var(--bg-page);
+  color: var(--accent-text);
 }
 
 .photo-icon-btn:disabled {
@@ -5447,7 +5448,7 @@ body.page-home .demo-banner {
 
 .photo-hilo-pill {
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .photo-updated {
@@ -5512,7 +5513,7 @@ body.page-home .demo-banner {
 .orange-badge {
   font-size: 12px;
   font-weight: 600;
-  color: var(--bg-page);
+  color: var(--accent-text);
   background-color: var(--home-orange);
   padding: 3px 9px;
   border-radius: 999px;
@@ -5580,7 +5581,7 @@ body.page-home .demo-banner {
 .metric-tab-btn.is-active {
   background-color: var(--home-orange);
   border-color: var(--home-orange);
-  color: var(--bg-page);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -5784,7 +5785,7 @@ body.page-home .activity-tab {
 body.page-home .activity-tab.is-active {
   background-color: var(--home-orange);
   border-color: var(--home-orange);
-  color: var(--bg-page);
+  color: var(--accent-text);
 }
 
 .best-time-result-dark {
@@ -6168,7 +6169,7 @@ body.page-map .lang-btn {
 
 body.page-map .lang-btn.is-active {
   background-color: var(--map-orange);
-  color: var(--bg-page);
+  color: var(--accent-text);
 }
 
 body.page-map .site-heading,
@@ -6230,7 +6231,7 @@ body.page-map .search-result-item:hover {
 body.page-map .btn-primary {
   background-color: var(--map-orange);
   border-color: var(--map-orange);
-  color: var(--bg-page);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -6259,7 +6260,7 @@ body.page-map .status-bar {
 body.page-map .status-bar.is-error {
   border-color: var(--map-orange);
   background-color: var(--map-orange-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 body.page-map .world-map {
@@ -6545,13 +6546,13 @@ body.page-map .mobile-more-item.is-active {
 .trust-badge.is-medium {
   border-color: var(--warning);
   background-color: var(--warning-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .trust-badge.is-low {
   border-color: var(--warning);
   background-color: var(--warning-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .trust-bars {
@@ -6773,7 +6774,7 @@ body.page-map .mobile-more-item.is-active {
 
 .nila-fab:hover {
   background-color: var(--warning);
-  color: var(--bg-page);
+  color: var(--accent-text);
 }
 
 .nila-drawer {
@@ -6836,7 +6837,7 @@ body.page-map .mobile-more-item.is-active {
   margin: 0;
   padding: 5px 14px;
   font-size: 11.5px;
-  color: var(--accent);
+  color: var(--accent-ink);
   background-color: var(--warning-soft);
   border-bottom: 1px solid var(--warning-soft);
 }
@@ -6873,7 +6874,7 @@ body.page-map .mobile-more-item.is-active {
 .nila-msg.is-user {
   align-self: flex-end;
   background-color: var(--warning);
-  color: var(--bg-page);
+  color: var(--accent-text);
   font-weight: 500;
 }
 
@@ -6882,7 +6883,7 @@ body.page-map .mobile-more-item.is-active {
   max-width: 100%;
   background-color: var(--warning-soft);
   border: 1px solid var(--warning);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .nila-read-btn {
@@ -6905,7 +6906,7 @@ body.page-map .mobile-more-item.is-active {
   font-size: 11.5px;
   border-radius: 6px;
   background-color: var(--warning-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .nila-signin-gate {
@@ -6925,7 +6926,7 @@ body.page-map .mobile-more-item.is-active {
 .nila-signin-gate .btn-primary {
   background-color: var(--warning);
   border-color: var(--warning);
-  color: var(--bg-page);
+  color: var(--accent-text);
   align-self: flex-start;
 }
 
@@ -6979,7 +6980,7 @@ body.page-map .mobile-more-item.is-active {
 .nila-mic-btn.is-listening {
   border-color: var(--warning);
   background-color: var(--warning);
-  color: var(--bg-page);
+  color: var(--accent-text);
 }
 
 .nila-input-row {
@@ -7006,7 +7007,7 @@ body.page-map .mobile-more-item.is-active {
 .nila-form .btn-primary {
   background-color: var(--warning);
   border-color: var(--warning);
-  color: var(--bg-page);
+  color: var(--accent-text);
 }
 
 /* ---------- Map Upgrades: Dark / Light / Satellite + Sharp Labels + Nearby Chips + Mobile Sheet ---------- */
@@ -7085,7 +7086,7 @@ body.page-map .mobile-more-item.is-active {
   border-radius: 999px;
   border: 1px solid var(--warning);
   background-color: var(--warning-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -7098,7 +7099,7 @@ body.page-map .mobile-more-item.is-active {
 }
 
 .rain-legend-meta.is-warn {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .rain-legend-swatches {
@@ -7170,8 +7171,8 @@ body.page-map .mobile-more-item.is-active {
 }
 
 .map-layer-btn.is-active {
-  background-color: var(--warning);
-  color: var(--bg-page);
+  background-color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -7431,7 +7432,7 @@ body.page-home .dark-panel {
 .yd-rain {
   font-size: 10.5px;
   min-height: 14px;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -7563,13 +7564,13 @@ body.page-home .dark-panel {
 .nav-item.is-active,
 .mobile-more-item.is-active {
   background-color: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: var(--accent);
 }
 
 .nav-item.is-active .nav-icon,
 .mobile-more-item.is-active .icon {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Inputs, selects, search bars across all pages */
@@ -7647,15 +7648,17 @@ textarea::placeholder {
 
 /* Scrim over lakeside weather photo uses deep forest tone for crisp legibility */
 .photo-hero-scrim {
-  background-color: rgba(26, 26, 26, 0.44);
+  background-color: rgba(31, 31, 31, 0.16);
 }
 
 .photo-reading-block {
-  background-color: rgba(26, 26, 26, 0.62);
+  background-color: rgba(247, 247, 247, 0.88);
+  border: 1px solid rgba(82, 82, 82, 0.24);
 }
 
 .photo-credit {
-  background-color: rgba(26, 26, 26, 0.72);
+  background-color: rgba(247, 247, 247, 0.88);
+  border: 1px solid rgba(82, 82, 82, 0.22);
   color: var(--text-main);
 }
 
@@ -7665,11 +7668,11 @@ textarea::placeholder {
   border-color: var(--border);
 }
 .rain-swatch.is-light {
-  background-color: rgba(181, 181, 181, 0.55);
+  background-color: rgba(82, 82, 82, 0.28);
   border-color: var(--text-secondary);
 }
 .rain-swatch.is-moderate {
-  background-color: rgba(242, 201, 76, 0.65);
+  background-color: rgba(201, 151, 44, 0.52);
   border-color: var(--accent);
 }
 .rain-swatch.is-heavy {
@@ -7685,7 +7688,7 @@ textarea::placeholder {
   border: 1px solid var(--border);
 }
 .rc-swatch.rc-low {
-  background-color: rgba(242, 201, 76, 0.52);
+  background-color: rgba(201, 151, 44, 0.42);
 }
 .rc-swatch.rc-high {
   background-color: var(--accent);
@@ -7693,7 +7696,7 @@ textarea::placeholder {
 .rain-legend-badge {
   border-color: var(--accent);
   background-color: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .trust-badge.is-high {
   border-color: var(--border-strong);
@@ -7703,7 +7706,7 @@ textarea::placeholder {
 .trust-badge.is-medium {
   border-color: var(--accent);
   background-color: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .trust-badge.is-low {
   border-color: var(--warning);
@@ -7736,11 +7739,11 @@ textarea::placeholder {
 }
 
 .photo-hilo-pill {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .photo-cond-icon {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Dark Leaflet zoom & attribution match Forest and gold */
@@ -7756,11 +7759,11 @@ textarea::placeholder {
   color: var(--accent-text) !important;
 }
 .world-map .leaflet-control-attribution {
-  background-color: rgba(26, 26, 26, 0.88) !important;
+  background-color: rgba(247, 247, 247, 0.90) !important;
   color: var(--text-secondary) !important;
 }
 .world-map .leaflet-control-attribution a {
-  color: var(--accent) !important;
+  color: var(--accent-ink) !important;
 }
 .giwp-pin {
   background-color: var(--accent);
@@ -7768,11 +7771,11 @@ textarea::placeholder {
 }
 .nearby-chip {
   border-color: var(--accent);
-  background-color: rgba(26, 26, 26, 0.90);
+  background-color: rgba(247, 247, 247, 0.92);
   color: var(--text-main);
 }
 .nearby-chip .icon {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* Subtle warning/demo banner button text contrast */
@@ -7782,7 +7785,7 @@ textarea::placeholder {
   color: var(--warning);
 }
 
-/* Reserve #F08066 strictly for warnings/errors; use #F2C94C yellow for accents, rain timeline & Ask Nila */
+/* Reserve #F08066 strictly for warnings/errors; use #C9972C antique gold for accents, rain timeline & Ask Nila */
 .home-alert-notice {
   border-color: var(--warning);
   background-color: var(--warning-soft);
@@ -7798,21 +7801,21 @@ textarea::placeholder {
   color: var(--text-main);
 }
 .nila-fab .icon {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .nila-fab:hover .icon {
   color: var(--accent-text);
 }
 .nila-title {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .nila-read-btn {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .nila-voice-lang.is-active {
   border-color: var(--accent);
   background-color: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .nila-mic-btn.is-listening {
   border-color: var(--accent);
@@ -7825,12 +7828,12 @@ textarea::placeholder {
 }
 .yd-node.is-wet .yd-icon,
 .yd-rain {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .demo-bar-btn.is-active {
   border-color: var(--accent);
   background-color: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* ---------- "Drag through your day" Home Redesign (Forest and gold, flat, no gradients/glow) ---------- */
@@ -7885,7 +7888,7 @@ textarea::placeholder {
 }
 
 .day-local-time strong {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
@@ -7906,7 +7909,7 @@ textarea::placeholder {
 .day-icon-btn:hover:not(:disabled),
 .day-icon-btn.is-active {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .day-headline-row {
@@ -7927,7 +7930,7 @@ textarea::placeholder {
 .day-answer-icon.is-accent {
   background-color: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .day-answer-text {
@@ -7976,19 +7979,19 @@ textarea::placeholder {
 }
 
 .day-light-scrim.is-dawn {
-  background-color: rgba(242, 201, 76, 0.14);
+  background-color: rgba(201, 151, 44, 0.14);
 }
 
 .day-light-scrim.is-day {
-  background-color: rgba(26, 26, 26, 0.24);
+  background-color: rgba(31, 31, 31, 0.08);
 }
 
 .day-light-scrim.is-dusk {
-  background-color: rgba(240, 128, 102, 0.16);
+  background-color: rgba(184, 66, 43, 0.16);
 }
 
 .day-light-scrim.is-night {
-  background-color: rgba(26, 26, 26, 0.62);
+  background-color: rgba(31, 31, 31, 0.48);
 }
 
 .day-stage-foreground {
@@ -8014,7 +8017,7 @@ textarea::placeholder {
   align-items: center;
   padding: 4px 10px;
   border-radius: 999px;
-  background-color: rgba(26, 26, 26, 0.78);
+  background-color: rgba(247, 247, 247, 0.90);
   border: 1px solid var(--border);
   color: var(--text-main);
   font-size: 12px;
@@ -8023,7 +8026,7 @@ textarea::placeholder {
 
 .day-stage-pill.is-time {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
@@ -8042,8 +8045,8 @@ textarea::placeholder {
 .day-reading-card {
   padding: 16px 20px;
   border-radius: 12px;
-  background-color: rgba(26, 26, 26, 0.76);
-  border: 1px solid rgba(181, 181, 181, 0.2);
+  background-color: rgba(247, 247, 247, 0.88);
+  border: 1px solid rgba(82, 82, 82, 0.24);
   max-width: 360px;
 }
 
@@ -8069,7 +8072,7 @@ textarea::placeholder {
 }
 
 .day-cond-icon {
-  color: var(--accent);
+  color: var(--accent-ink);
   margin-left: 6px;
 }
 
@@ -8094,8 +8097,8 @@ textarea::placeholder {
   gap: 6px;
   padding: 8px 12px 10px;
   border-radius: 12px;
-  background-color: rgba(26, 26, 26, 0.62);
-  border: 1px solid rgba(181, 181, 181, 0.2);
+  background-color: rgba(247, 247, 247, 0.88);
+  border: 1px solid rgba(82, 82, 82, 0.24);
 }
 
 .day-character-svg {
@@ -8107,7 +8110,7 @@ textarea::placeholder {
 .day-outfit-pill {
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-ink);
   white-space: nowrap;
 }
 
@@ -8122,7 +8125,8 @@ textarea::placeholder {
 .day-updated {
   font-size: 11.5px;
   color: var(--text-main);
-  background-color: rgba(26, 26, 26, 0.72);
+  background-color: rgba(247, 247, 247, 0.88);
+  border: 1px solid rgba(82, 82, 82, 0.22);
   padding: 3px 8px;
   border-radius: 4px;
 }
@@ -8160,7 +8164,7 @@ textarea::placeholder {
 .day-slider-active {
   font-size: 14px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -8340,7 +8344,7 @@ button.day-now-btn:not(:disabled) {
 
 .day-details-toggle:hover {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .day-details-toggle:focus-visible {
@@ -8367,7 +8371,7 @@ button.day-now-btn:not(:disabled) {
 }
 
 .day-classic-link:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 @media (max-width: 780px) {

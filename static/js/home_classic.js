@@ -1379,8 +1379,8 @@
     const warning = cssVar("--warning");
     if (c >= 80) return warning;
     if (c >= 60) return accent;
-    if (c >= 35) return "rgba(242, 201, 76, 0.58)";
-    if (c >= 15) return "rgba(181, 181, 181, 0.34)";
+    if (c >= 35) return "rgba(201, 151, 44, 0.58)";
+    if (c >= 15) return "rgba(82, 82, 82, 0.28)";
     return cssVar("--bg-page");
   }
 

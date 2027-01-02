@@ -929,7 +929,7 @@
 
     const head = `<circle cx="60" cy="60" r="9.5" fill="var(--text-main)" />`;
     const legs = `<path d="M53 108 L51 132 M67 108 L69 132" stroke="var(--text-main)" stroke-width="5" stroke-linecap="round"/>`;
-    const ground = `<ellipse cx="60" cy="134" rx="28" ry="3.5" fill="rgba(26, 26, 26, 0.55)" />`;
+    const ground = `<ellipse cx="60" cy="134" rx="28" ry="3.5" fill="rgba(31, 31, 31, 0.22)" />`;
 
     let body = "";
     let extra = "";
@@ -1671,8 +1671,8 @@
     const warning = cssVar("--warning");
     if (c >= 80) return warning;
     if (c >= 60) return accent;
-    if (c >= 35) return "rgba(242, 201, 76, 0.58)";
-    if (c >= 15) return "rgba(181, 181, 181, 0.34)";
+    if (c >= 35) return "rgba(201, 151, 44, 0.58)";
+    if (c >= 15) return "rgba(82, 82, 82, 0.28)";
     return cssVar("--bg-page");
   }
 

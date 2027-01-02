@@ -79,8 +79,8 @@
     },
   };
 
-  let activeMapLayerKey = "dark";
-  BASE_LAYERS.dark.layer.addTo(map);
+  let activeMapLayerKey = "light";
+  BASE_LAYERS.light.layer.addTo(map);
   const nearbyLayer = L.layerGroup().addTo(map);
   let lastNearbyKey = "";
 
