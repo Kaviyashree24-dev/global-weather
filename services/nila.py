@@ -64,7 +64,6 @@ def ask_nila(question, forecast_context):
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
-            "temperature": 0.2,
             "maxOutputTokens": 512,
         },
     }
@@ -94,7 +93,39 @@ def ask_nila(question, forecast_context):
                 f"Gemini model '{model}' was not found. Update GEMINI_MODEL on the server to a supported model (for example {DEFAULT_GEMINI_MODEL}).",
                 502,
             )
-        resp.raise_for_status()
+        if resp.status_code >= 400:
+            err_status = ""
+            err_reason = ""
+            err_msg = ""
+            try:
+                err_obj = (resp.json() or {}).get("error") or {}
+                err_status = str(err_obj.get("status") or "").strip()
+                err_msg = str(err_obj.get("message") or "").strip()
+                for d in (err_obj.get("details") or []):
+                    if isinstance(d, dict) and d.get("reason"):
+                        err_reason = str(d["reason"]).strip()
+                        break
+            except ValueError:
+                pass
+            if err_reason == "API_KEY_INVALID" or "api key not valid" in err_msg.lower():
+                return (
+                    None,
+                    "Gemini rejected GEMINI_API_KEY (API_KEY_INVALID). Check that the key in Vercel has no extra quotes or spaces, is not referrer-restricted, and is copied from Google AI Studio.",
+                    502,
+                )
+            if resp.status_code == 503:
+                return (
+                    None,
+                    "Gemini is temporarily busy (HTTP 503). Please try again in a few seconds.",
+                    503,
+                )
+            detail = err_reason or err_status or f"HTTP {resp.status_code}"
+            short_msg = err_msg[:180].replace(api_key, "[redacted]") if err_msg else ""
+            return (
+                None,
+                f"Gemini API error ({resp.status_code} {detail}): {short_msg or 'Request failed.'}",
+                502,
+            )
         data = resp.json()
         candidates = data.get("candidates") or []
         if not candidates:
